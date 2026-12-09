@@ -1,0 +1,144 @@
+# Generieke behoeftestelling IT-inkoop overheid
+
+  9 december 2026 · Perry Meezen
+  
+  ## Doel en gebruik
+  
+  Dit sjabloon legt per IT-inkoop vast wat de organisatie nodig heeft, waarom, en hoe gevoelig en kritiek dat is. Het is bruikbaar voor Rijk, gemeenten, provincies, waterschappen en uitvoeringsorganisaties.
+  
+  De behoeftestelling hoort bij fase 1 van de Rijksbrede Handreiking IT-sourcing. Zij levert de feiten waaruit later het programma van eisen (PvE) volgt. Elke eis in het PvE moet terug te voeren zijn op een antwoord hier; dat maakt eisen proportioneel en uitlegbaar.
+
+Zo vul je het in:
+
+  - Beantwoord elke vraag in de kolom Antwoord. Weet je het niet, schrijf dan ‘onbekend’ en wie het uitzoekt.
+  - Beschrijf de behoefte in uitkomsten, niet in producten of leveranciers.
+  - Vraag bij elk deel wie het beste antwoord heeft: proceseigenaar, CISO, FG/privacy officer, architect, inkoper of contractmanager.
+  - De ja/nee-vragen in deel 8 vormen samen de scope voor de inkooptafel-tool (`scope.yaml`).
+
+## Deel 1. Aanleiding, probleem en doelen
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 1.1 | Wat is de aanleiding voor deze inkoop? | Einde contract, verouderde voorziening, nieuwe wet, nieuw beleid, knelpunt in de uitvoering. |  |
+  | 1.2 | Welk probleem lossen we op, en voor wie? | In één of twee zinnen, vanuit burger, ondernemer of medewerker. |  |
+  | 1.3 | Welke doelen moet de oplossing halen? | Meetbaar: doorlooptijd, foutpercentage, beschikbaarheid, kosten per transactie. |  |
+  | 1.4 | Wat gebeurt er als we niets doen? | Nuloptie en de gevolgen ervan. Nodig voor de business case. |  |
+  | 1.5 | Welk beleid of welke wet ligt eraan ten grondslag? | Bijvoorbeeld een wetswijziging met een vaste invoeringsdatum. |  |
+  | 1.6 | Wie is opdrachtgever en wie is proceseigenaar? | Naam en rol. De proceseigenaar is eigenaar van de risico’s. |  |
+  | 1.7 | Wat is de gewenste ingangsdatum en de harde deadline? | Plus de reden van de deadline. |  |
+
+## Deel 2. Proces, gebruikers en functionele behoefte
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 2.1 | Welk werkproces ondersteunt de voorziening? | Naam van het proces, begin en eind, plaats in de keten. |  |
+  | 2.2 | Wie zijn de gebruikers en hoeveel? | Intern, burgers, ondernemers, ketenpartners. Aantallen nu en over 5 jaar. |  |
+  | 2.3 | Wat moet de voorziening kunnen? | De kernfuncties als uitkomst geformuleerd (‘aanvraag binnen 5 minuten digitaal indienen’), niet als productkenmerk. |  |
+  | 2.4 | Met welke systemen en partijen wisselt zij gegevens uit? | Basisregistraties, ketenpartners, Rijksvoorzieningen (DigiD, eHerkenning, Digikoppeling, FSC). |  |
+  | 2.5 | Wat is de leveringsvorm die past? | Open vraag: maatwerk, standaardsoftware, SaaS, hosting/beheer, licenties via reseller. Nog geen keuze maken als de markt die kan helpen. |  |
+  | 2.6 | Wordt er AI gebruikt of verwacht? | Zo ja: voor welk doel en met welk effect op burgers. Bepaalt de AI-verordening. |  |
+  | 2.7 | Moet de oplossing samenwerken met of herbruikbaar zijn voor andere overheden? | Gezamenlijke inkoop, Common Ground, open source. |  |
+
+## Deel 3. Gegevens en classificatie
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 3.1 | Welke soorten gegevens worden verwerkt? | Persoonsgegevens, bijzondere persoonsgegevens (art. 9 AVG), strafrechtelijke gegevens, BSN, bedrijfsgevoelige of beleidsgevoelige informatie, openbare data. |  |
+  | 3.2 | Hoeveel betrokkenen en welk volume? | Aantal personen of records. Bepaalt mede de impact van een datalek. |  |
+  | 3.3 | Wat is de classificatie volgens de BIO2? | Beschikbaarheid, integriteit, vertrouwelijkheid. Of het BBN-niveau als de organisatie dat nog hanteert. |  |
+  | 3.4 | Is er gerubriceerde informatie (VIR-BI)? | Departementaal Vertrouwelijk of hoger leidt tot een ander inkooptraject. |  |
+  | 3.5 | Is een DPIA nodig, en is die gestart? | Verplicht bij hoog risico voor betrokkenen (art. 35 AVG). Betrek de FG. |  |
+  | 3.6 | Wat zijn de bewaartermijnen en archiefeisen? | Selectielijst onder de Archiefwet, vernietiging, overbrenging. |  |
+  | 3.7 | Valt de informatie onder de Woo? | Gevolgen voor vindbaarheid en openbaarmaking. |  |
+  | 3.8 | Waar mogen de gegevens staan en wie mag erbij? | Eerste inschatting. De definitieve eis volgt uit deel 5. |  |
+
+## Deel 4. Kritikaliteit en continuïteit
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 4.1 | Wat gebeurt er bij uitval van 1 uur, 1 dag en 1 week? | Gevolgen voor burgers, ketenpartners, wettelijke termijnen, betalingen. Basis voor de BIA. |  |
+  | 4.2 | Wat zijn de hersteldoelen? | Maximale uitvalduur (RTO) en maximaal gegevensverlies (RPO). |  |
+  | 4.3 | Is het proces vitaal of essentieel? | Valt de organisatie of dienst onder de Cyberbeveiligingswet (NIS2) of de Wet weerbaarheid kritieke entiteiten? Staat het proces op een vitale of IBD-lijst? |  |
+  | 4.4 | Zijn er piekmomenten of vaste uitvoeringsdata? | Bijvoorbeeld betaalrondes, verkiezingen, jaarafsluiting. |  |
+  | 4.5 | Hoe groot is de burgerimpact bij fouten of misbruik? | Financiële schade, rechtsgevolgen, uitsluiting, vertrouwen in de overheid. |  |
+  | 4.6 | Is er een uitwijk- of noodprocedure nodig? | Handmatige terugvaloptie, tweede locatie, doorstart bij faillissement van de leverancier. |  |
+
+## Deel 5. Soevereiniteit, afhankelijkheid en exit
+
+  Dit deel bepaalt het minimale soevereiniteitsniveau. Gebruik de antwoorden uit deel 3 en 4; een soevereiniteitseis zonder die onderbouwing is niet proportioneel.
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 5.1 | Mag de voorziening onder niet-Europees recht vallen? | Risico van extraterritoriale wetgeving op gegevens, beheer of stopzetting van de dienst. |  |
+  | 5.2 | Hoe afhankelijk worden we van één leverancier of platform? | Eigen formaten, eigen API’s, kennis die alleen bij de leverancier zit. |  |
+  | 5.3 | Wat is het vereiste exitvermogen? | Binnen welke termijn moeten data, configuratie en documentatie overdraagbaar zijn, en in welk formaat? |  |
+  | 5.4 | Wie moet de sleutels, identiteiten en logging beheren? | Organisatie zelf, leverancier, of een EU-partij onder toezicht. |  |
+  | 5.5 | Welk minimaal soevereiniteitsniveau volgt hieruit? | SEAL-niveau uit het EU Cloud Sovereignty Framework, of profiel A, B of C (SVB-handreiking). Onderbouw welke antwoorden bepalend zijn. |  |
+  | 5.6 | Wat is een eis en wat is een gunningscriterium? | Het minimumniveau is een eis; hoe ver een leverancier daarboven gaat kan een gunningscriterium zijn. |  |
+
+Vuistregel voor 5.5: gevoelige gegevens, hoge burgerimpact of vitale processen vragen een hoger niveau. Openbare data met een goede terugvaloptie kan met een basisniveau toe. Eén kritieke afhankelijkheid kan doorslaggevend zijn.
+
+## Deel 6. Niet-functionele behoefte en kaders
+  
+  Vink aan welke kaders van toepassing zijn en noteer wat dat voor deze inkoop betekent. Neem in het PvE alleen op wat hier aantoonbaar geldt.
+  
+  | Kader | Geldt voor | Van toepassing? | Wat betekent dit hier? |
+  | --- | --- | --- | --- |
+  | BIO2 | Alle overheidslagen |  |  |
+  | AVG en DPIA | Verwerking van persoonsgegevens |  |  |
+  | Cyberbeveiligingswet (NIS2) | Essentiële en belangrijke entiteiten, plus hun toeleveranciers via de keten |  |  |
+  | Wet weerbaarheid kritieke entiteiten (CER) | Aangewezen kritieke entiteiten |  |  |
+  | AI-verordening | Inzet of levering van AI-systemen |  |  |
+  | Archiefwet | Alle overheidsinformatie |  |  |
+  | Wet open overheid | Alle overheidsinformatie |  |  |
+  | Digitale toegankelijkheid (WCAG 2.1 AA, Besluit digitale toegankelijkheid overheid) | Websites en apps voor burgers en medewerkers |  |  |
+  | Open standaarden, pas-toe-of-leg-uit (Forum Standaardisatie) | Alle overheidslagen |  |  |
+  | Rijkscloudbeleid | Rijksoverheid; als referentie voor andere lagen |  |  |
+  | Inkoopvoorwaarden: ARBIT, ARVODI, GIBIT | Rijk (ARBIT/ARVODI), gemeenten (GIBIT) |  |  |
+  | Aanbestedingswet 2012 en Gids Proportionaliteit | Alle aanbestedende diensten |  |  |
+
+Vul daarnaast de prestatie-eisen in die voor de gebruiker tellen: beschikbaarheid, responstijd, schaalbaarheid, supporttijden en ondersteunde talen.
+
+## Deel 7. Afbakening, markt en randvoorwaarden
+
+  | Nr | Vraag | Toelichting | Antwoord |
+  | --- | --- | --- | --- |
+  | 7.1 | Wat valt binnen en wat buiten de scope? | Expliciet benoemen voorkomt meerwerk en scope creep. |  |
+  | 7.2 | Wat is het budget en de looptijd? | Totale contractwaarde inclusief opties en verlengingen. Bepaalt de procedure (Europees, nationaal, meervoudig onderhands). |  |
+  | 7.3 | Wat weten we van de markt? | Uitkomst marktconsultatie of -verkenning: aanbieders, gangbare leveringsvormen, prijsniveau. |  |
+  | 7.4 | Welke eisen kunnen de markt sterk beperken? | Bijvoorbeeld een hoog soevereiniteitsniveau of een specifieke certificering. Maak die keuze bewust. |  |
+  | 7.5 | Zijn er bestaande contracten, raamovereenkomsten of gezamenlijke inkopen bruikbaar? | Rijksbrede categorieën, VNG-inkoop, SSC’s, Logius-voorzieningen. |  |
+  | 7.6 | Wie beheert het contract na gunning? | Contractmanager, leveranciersmanagement, rapportages. Zie de IBD-aanpak voor proportioneel leveranciers- en contractmanagement. |  |
+  | 7.7 | Welke kennis en capaciteit moet intern blijven? | Regie, architectuur, functioneel beheer, security. |  |
+  | 7.8 | Welke duurzaamheids- en sociale doelen gelden? | Maatschappelijk verantwoord inkopen, social return. |  |
+
+## Deel 8. Opleveringen, besluit en vertaling naar scope
+
+De behoeftefase is klaar als deze stukken er liggen en de opdrachtgever de behoeftestelling heeft vastgesteld:
+
+  - [ ] Ingevulde behoeftestelling (deel 1 t/m 7)
+  - [ ] Business impact analyse (BIA)
+  - [ ] PIA of DPIA, met advies van de FG
+  - [ ] IB-scan of risicoanalyse informatiebeveiliging
+  - [ ] Onderbouwd minimaal soevereiniteitsniveau (deel 5)
+  - [ ] Verslag marktverkenning of -consultatie
+  - [ ] Besluit opdrachtgever, met datum en naam
+  
+  De antwoorden vertalen naar de scope die de inkooptafel-tool leest. Het SEAL-niveau komt uit 5.5; elke vlag hieronder verwijst naar de vraag waaruit hij volgt. De vlagnamen zijn een startvocabulaire; voeg er gerust aan toe.
+  
+  ```yaml
+name: "<naam van de inkoop>"
+seal: SEAL-2                     # 5.5
+scope:
+  persoonsgegevens: false        # 3.1
+  bijzondere_persoonsgegevens: false  # 3.1
+  hooggerubriceerd: false        # 3.4
+  vitaal_proces: false           # 4.3
+  hoge_burgerimpact: false       # 4.5
+  leverancier_beheert_dienst: false   # 2.5
+  cloud: false                   # 2.5
+  ai: false                      # 2.6
+  burgerportaal: false           # 2.2
+  ```
+
+Let op: het voorbeeld in de repo (`scope-example.yaml`) gebruikt de vlaggen `persoonsgegevens`, `hooggerubriceerd`, `leverancier_beheert_dienst`, `cloud` en `ai`. De overige zijn voorstellen en hebben pas effect als de maatregelen een bijbehorende `applies_when` krijgen.
