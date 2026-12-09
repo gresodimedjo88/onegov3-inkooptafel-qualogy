@@ -6,11 +6,9 @@ Dit bestand verzamelt alleen de leesbare teksten en de namen die de API verwacht
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import yaml
 
-from . import bronnen, feiten, soevereiniteit, toets
+from . import afgeleid, bronnen, feiten, soevereiniteit, toets
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -36,7 +34,15 @@ def _eis(e: dict) -> dict:
                          for k, v in (e.get("applies_when") or {}).items()},
         "why_not": e.get("why_not") or {}, "source": e["source"], "source_name": bron["name"],
         "source_url": bron.get("url"), "article": e.get("article"),
+        "laag": e.get("laag"), "rationale": e.get("rationale"), "toetsing": e.get("toetsing"),
+        "marktimpact": e.get("marktimpact"), "geldig_vanaf": e.get("geldig_vanaf"),
+        "gedekt_door": e.get("gedekt_door"), "herkomst": e.get("herkomst") or [],
     }
+
+
+def _bron(b: str) -> dict:
+    bron = bronnen.bronnen().get(b, {"name": b})
+    return {"source": b, "source_name": bron["name"], "source_url": bron.get("url")}
 
 
 def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
@@ -122,13 +128,20 @@ def bouw(tbs) -> dict:
             "doelen": {k: int(getattr(getattr(p.soevereiniteit, naam), f"sov_{k}"))
                        for k in soevereiniteit.REGEL_DOELEN[naam]},
         })
-    reform_pad = bronnen.PACKAGE / "reforms" / "data_act.yaml"
+    reform = bronnen.reform("eigen_beleid")
+    gewijzigd = {w["id"]: w for w in reform["wijzigingen"]}
     return {
         "periode": PERIODE,
         "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
         "doelen": soevereiniteit.DOELEN, "onderwerpen": ONDERWERP,
-        "vragen": [{**q, "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
+        "vragen": [{**q, "relevant": f"vraag_{q['key']}_relevant",
+                    "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
                    for q in bronnen.vragen()],
+        # Feiten die niet gevraagd worden maar uit de toets volgen (afgeleid.py).
+        "afgeleid": [{"key": k, "short": kort, "label": label, "toets": score}
+                     for k, (score, kort, label) in afgeleid.AFGELEID.items()],
+        "controles": [{**c, **_bron(c["source"])} for c in bronnen.controles()],
+        "niet_meegenomen": [{**n, **_bron(n["source"])} for n in bronnen.niet_meegenomen()],
         "eisen": [_eis(e) for e in bronnen.eisen()],
         "waarschuwingen": bronnen.waarschuwingen(),
         "regels": regels,
@@ -139,6 +152,8 @@ def bouw(tbs) -> dict:
                        "kort_hoog": int(p.toets.kort.hoog), "kort_laag": int(p.toets.kort.laag)},
         "bronnen": {k: {"name": v["name"], "category": v.get("category"), "url": v.get("url")}
                     for k, v in bronnen.bronnen().items()},
-        "reform": {"eisen": [_eis(e) for e in bronnen.reform_eisen("data_act")],
-                   "yaml": Path(reform_pad).read_text("utf-8")},
+        "reform": {"naam": reform["naam"],
+                   "eisen": [{**_eis(e), "reden": gewijzigd[e["id"]]["reden"]}
+                             for e in bronnen.eisen_met(reform["wijzigingen"]) if e["id"] in gewijzigd],
+                   "yaml": (bronnen.PACKAGE / "reforms" / "eigen_beleid.yaml").read_text("utf-8")},
     }

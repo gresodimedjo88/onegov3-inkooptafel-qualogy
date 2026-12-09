@@ -2,7 +2,7 @@ from pathlib import Path
 
 from openfisca_core.taxbenefitsystems import TaxBenefitSystem
 
-from . import eisen, feiten, soevereiniteit, toets
+from . import afgeleid, eisen, feiten, relevantie, soevereiniteit, toets
 from .entities import entities
 
 PARAMETERS = Path(__file__).resolve().parent / "parameters"
@@ -13,7 +13,7 @@ class CountryTaxBenefitSystem(TaxBenefitSystem):
 
     def __init__(self):
         super().__init__(entities)
-        for module in (feiten, toets, soevereiniteit, eisen):
+        for module in (feiten, toets, soevereiniteit, afgeleid, eisen, relevantie):
             for variabele in module.VARIABLES:
                 self.add_variable(variabele)
         self.load_parameters(PARAMETERS)

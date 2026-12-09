@@ -5,7 +5,7 @@
 
 Wat draait er:
 - /api/...           de OpenFisca Web API van het model (openfisca_inkooptafel)
-- /api-data-act/...  dezelfde API met de Data Act-reform (voor "Beleid als code")
+- /api-eigen-beleid/...  dezelfde API met eigen beleid van de gemeente als reform ("Beleid als code")
 - /content.json      de teksten voor de interface (geen beslislogica)
 - /                  de wizard en de pagina's achter de schermen (web/)
 """
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
 from openfisca_inkooptafel import CountryTaxBenefitSystem, inhoud
-from openfisca_inkooptafel.reforms.data_act import DataAct
+from openfisca_inkooptafel.reforms.eigen_beleid import EigenBeleid
 from openfisca_web_api.app import create_app
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from werkzeug.serving import run_simple
@@ -45,7 +45,7 @@ def maak_app():
 
     return DispatcherMiddleware(voorkant, {
         "/api": create_app(tbs, welcome_message="OpenFisca Web API van de Inkooptafel"),
-        "/api-data-act": create_app(DataAct(tbs), welcome_message="Inkooptafel met de Data Act-reform"),
+        "/api-eigen-beleid": create_app(EigenBeleid(tbs), welcome_message="Inkooptafel met eigen beleid (reform)"),
     })
 
 

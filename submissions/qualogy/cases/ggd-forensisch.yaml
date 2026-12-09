@@ -25,8 +25,6 @@ scope:
   persoonsgegevens: true
   zeer_gevoelig: true
   zorg: true
-  beschikbaarheid_hoog: true
-  integriteit_hoog: true
   hoge_burgerimpact: true
   wettelijke_taak: true
   kritiek_proces: null

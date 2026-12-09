@@ -22,6 +22,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tooling"))
 from inkooptafel import advies, catalog, selectie  # noqa: E402
 
+
+def met_toetsfeiten(doc: dict, hoog_vanaf: int = 4) -> dict:
+    """B hoog en I hoog uit het toetsprofiel, zoals openfisca_inkooptafel/afgeleid.py."""
+    prof = doc.get("profile") or {}
+    scope = dict(doc["scope"])
+    for feit, letter in (("beschikbaarheid_hoog", "B"), ("integriteit_hoog", "I")):
+        scope[feit] = None if not prof.get(letter) else prof[letter] >= hoog_vanaf
+    return {**doc, "scope": scope}
+
 SEALS = ["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"]
 SOVS = {
     "SOV-1": "Strategisch", "SOV-2": "Juridisch", "SOV-3": "Data en AI", "SOV-4": "Operationeel",
@@ -168,7 +177,8 @@ def main() -> Path:
     results = {}
     for name, doc in cases.items():
         objectives, _ = advies.objectives_for(doc, rules)
-        sel, open_, out = selectie.select({**doc, "objectives": objectives}, lib)
+        afgeleid_doc = met_toetsfeiten(doc)
+        sel, open_, out = selectie.select({**afgeleid_doc, "objectives": objectives}, lib)
         st = {r["id"]: ("gekozen", "") for r in sel}
         st |= {r["id"]: ("open", f"Eerst uitzoeken: {short.get(f, f)}") for r, f in open_}
         st |= {r["id"]: ("weg", reason) for r, reason in out}

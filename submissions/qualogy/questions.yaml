@@ -6,6 +6,9 @@
 # in plaats van te gokken (de toetsregel: "weet ik niet" betekent uitzoeken, niet "nee").
 # `herkomst` verwijst naar de vraag in de "Generieke behoeftestelling IT-inkoop overheid"
 # (deel.nummer) of naar de classificatietoets.
+#
+# Niet gevraagd maar afgeleid uit de toets (openfisca_inkooptafel/afgeleid.py):
+#   beschikbaarheid_hoog, integriteit_hoog  (B of I >= parameter toets.hoog_vanaf)
 
 questions:
   # --- De inkoop ---------------------------------------------------------------
@@ -182,26 +185,6 @@ questions:
       - {value: false, label: "Nee"}
 
   # --- Kritikaliteit -----------------------------------------------------------
-  - key: beschikbaarheid_hoog
-    short: B hoog
-    section: Kritikaliteit
-    label: Is de beschikbaarheid hoog geclassificeerd (B 4 of 5 in de toets)?
-    herkomst: ["4.1", "4.2", "toets B"]
-    unknown: true
-    options:
-      - {value: true, label: "Ja"}
-      - {value: false, label: "Nee"}
-
-  - key: integriteit_hoog
-    short: I hoog
-    section: Kritikaliteit
-    label: Is de integriteit hoog geclassificeerd (I 4 of 5 in de toets)?
-    herkomst: ["toets I"]
-    unknown: true
-    options:
-      - {value: true, label: "Ja"}
-      - {value: false, label: "Nee"}
-
   - key: hoge_burgerimpact
     short: Burgerimpact
     section: Kritikaliteit

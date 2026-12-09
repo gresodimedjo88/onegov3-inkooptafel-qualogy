@@ -22,8 +22,6 @@
     persoonsgegevens: onbekend
     zeer_gevoelig: nee
     zorg: nee
-    beschikbaarheid_hoog: ja
-    integriteit_hoog: ja
     hoge_burgerimpact: nee
     wettelijke_taak: ja
     kritiek_proces: ja
@@ -144,8 +142,6 @@
     persoonsgegevens: ja
     zeer_gevoelig: ja
     zorg: ja
-    beschikbaarheid_hoog: ja
-    integriteit_hoog: ja
     hoge_burgerimpact: ja
     wettelijke_taak: ja
     kritiek_proces: onbekend
@@ -266,8 +262,6 @@
     persoonsgegevens: onbekend
     zeer_gevoelig: onbekend
     zorg: nee
-    beschikbaarheid_hoog: onbekend
-    integriteit_hoog: onbekend
     hoge_burgerimpact: nee
     wettelijke_taak: nee
     kritiek_proces: nee
@@ -384,8 +378,6 @@
     persoonsgegevens: ja
     zeer_gevoelig: ja
     zorg: nee
-    beschikbaarheid_hoog: ja
-    integriteit_hoog: ja
     hoge_burgerimpact: ja
     wettelijke_taak: ja
     kritiek_proces: ja

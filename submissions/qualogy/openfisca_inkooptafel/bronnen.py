@@ -28,6 +28,15 @@ def eisen() -> list[dict]:
     return _load(SUBMISSION / "requirements.yaml")["requirements"]
 
 
+def controles() -> list[dict]:
+    """Toetsen op de eisenset als geheel (aanbestedingsrecht): geen eisen, wel stappen voor de inkoper."""
+    return _load(SUBMISSION / "requirements.yaml").get("controles", [])
+
+
+def niet_meegenomen() -> list[dict]:
+    return _load(SUBMISSION / "requirements.yaml").get("niet_meegenomen", [])
+
+
 @cache
 def vragen() -> list[dict]:
     return _load(SUBMISSION / "questions.yaml")["questions"]
@@ -43,8 +52,15 @@ def waarschuwingen() -> list[dict]:
     return _load(SUBMISSION / "waarschuwingen.yaml")["waarschuwingen"]
 
 
-def reform_eisen(name: str) -> list[dict]:
-    return _load(PACKAGE / "reforms" / f"{name}.yaml")["requirements"]
+def reform(name: str) -> dict:
+    return _load(PACKAGE / "reforms" / f"{name}.yaml")
+
+
+def eisen_met(wijzigingen: list[dict]) -> list[dict]:
+    """De bibliotheek met eigen beleid erin: per gewijzigde eis de velden uit de wijziging."""
+    per_id = {w["id"]: w for w in wijzigingen}
+    return [{**e, **{k: v for k, v in per_id[e["id"]].items() if k != "reden"}} if e["id"] in per_id else e
+            for e in eisen()]
 
 
 def naam(waarde) -> str:

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from inkooptafel import advies, catalog, selectie
+from openfisca_inkooptafel import afgeleid
 
 HERE = Path(__file__).resolve().parents[1]
 LIB = catalog.load_file("requirements", HERE / "requirements.yaml")
@@ -22,7 +23,8 @@ def ids(reqs):
 
 
 def run(doc):
-    """Like the app: levels per objective from the toets profile, then select."""
+    """Like the app: levels per objective and B/I high from the toets profile, then select."""
+    doc = afgeleid.met_toetsfeiten(doc)
     objectives, _ = advies.objectives_for(doc, RULES)
     return selectie.select({**doc, "objectives": objectives}, LIB)
 
@@ -33,6 +35,7 @@ def test_every_source_exists():
 
 def test_every_condition_has_a_question_and_a_buyer_reason():
     keys = {q["key"]: {o["value"] for o in q["options"]} for q in QUESTIONS}
+    keys |= {k: {True, False} for k in afgeleid.AFGELEID}  # derived from the toets, not asked
     for r in LIB["requirements"]:
         for flag, wanted in (r.get("applies_when") or {}).items():
             assert flag in keys, f"{r['id']}: no question for '{flag}'"

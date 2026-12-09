@@ -1,0 +1,19 @@
+# Voorbeeld van eigen beleid van een gemeente, bovenop de landelijke eisenbibliotheek.
+#
+# "Wij houden de sleutels van versleutelde persoonsgegevens altijd zelf, ook bij een
+#  gemiddeld SEAL-niveau." Dat is strenger dan de bibliotheek, waar de eis pas geldt
+# bij SEAL-3 en zeer gevoelige gegevens.
+#
+# Een wijziging noemt de eis (id) en alleen de velden die anders worden. OpenFisca
+# rekent het als reform (reforms/eigen_beleid.py), zodat het effect per case naast de
+# landelijke regels te zien is. Het is een voorbeeld om het mechanisme te tonen.
+naam: Eigen beleid van de gemeente (voorbeeld)
+wijzigingen:
+  - id: DATA-EIGEN-SLEUTELS
+    reden: De gemeente wil bij elke verwerking van persoonsgegevens zelf de sleutels beheren, vanaf SEAL-2.
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier slaat je gegevens niet op.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt; het eigen beleid geldt alleen voor persoonsgegevens.
+    rationale: Eigen beleid van de gemeente - de leverancier mag persoonsgegevens niet zelf kunnen ontsleutelen.
