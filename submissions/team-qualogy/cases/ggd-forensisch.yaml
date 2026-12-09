@@ -1,0 +1,28 @@
+# cases/ggd-forensische-geneeskunde.md. Aannames van het team staan erbij.
+name: Forensische applicatie GGD (vervanging, gedeeld door meerdere GGD's)
+seal: SEAL-3            # aanname: medische en strafrechtelijke gegevens, kernproces
+scope:
+  soort_inkoop: saas    # aanname: "kopen bij een marktpartij" wordt waarschijnlijk SaaS
+  leverancier_beheert_dienst: true
+  cloud: true
+  tussenpersoon: false
+  vervanging: true
+  langlopend: null      # niet bekend: tool vraagt het
+  raming_boven_fsr: false
+  organisatie: gemeente # GGD = gemeenschappelijke regeling
+  burgerportaal: false
+  koppelingen: null
+  grensoverschrijdend: false
+  gedeeld_gebruik: true
+  offline_gebruik: true # cellencomplexen zonder bereik
+  ai: false
+  persoonsgegevens: true
+  zeer_gevoelig: true
+  zorg: true
+  beschikbaarheid_hoog: true
+  integriteit_hoog: true
+  hoge_burgerimpact: true
+  wettelijke_taak: true
+  kritiek_proces: null
+  onder_cbw: true
+  kritieke_entiteit: false

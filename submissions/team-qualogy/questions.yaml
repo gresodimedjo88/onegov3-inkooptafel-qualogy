@@ -1,0 +1,213 @@
+# Scopevragen: de feiten uit de behoeftestelling waarop de eisenlijst filtert.
+#
+# Elke `key` is een vlag die in eisen.yaml onder `applies_when` gebruikt wordt.
+# `herkomst` verwijst naar de vraag in "Generieke behoeftestelling IT-inkoop overheid"
+# (deel.nummer) of naar de classificatietoets (toets). `afgeleid` beschrijft hoe de vlag
+# automatisch uit een eerder antwoord volgt, zodat de inkoper niets dubbel invult.
+# `unknown: true`: "Weet ik niet" is een geldig antwoord. De tool zet de eis dan op
+# "eerst uitzoeken" en laat hem niet stilzwijgend vallen.
+#
+# Het SEAL-niveau zelf (behoeftestelling 5.5 / DACC-matrix) staat niet hier: dat is het
+# veld `seal` in het scope-bestand en bepaalt de zwaarte; deze vragen bepalen de breedte.
+
+questions:
+  # --- Wat wordt er ingekocht -------------------------------------------------
+  - key: soort_inkoop
+    short: Leveringsvorm
+    section: Wat wordt er ingekocht
+    label: Wat koopt u in?
+    herkomst: ["2.5"]
+    options:
+      - {value: licenties, label: Alleen licenties (eventueel via een reseller)}
+      - {value: applicatie, label: Standaardsoftware die u zelf (laat) installeren}
+      - {value: saas, label: Een SaaS-dienst}
+      - {value: maatwerk, label: Maatwerk dat voor u gebouwd wordt}
+      - {value: hosting, label: Hosting en/of technisch beheer}
+
+  - key: leverancier_beheert_dienst
+    short: Leverancier beheert
+    section: Wat wordt er ingekocht
+    label: Draait of beheert de leverancier de dienst, of kan hij bij uw gegevens?
+    help: Nee als u alleen licenties koopt en de software zelf of via een andere partij draait.
+    herkomst: ["2.5", "5.4"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: cloud
+    short: Op afstand geleverd
+    section: Wat wordt er ingekocht
+    label: Levert de leverancier de dienst op afstand (SaaS, cloud, of hosting in zijn datacenter)?
+    help: Bepaalt of de overstapregels van de Data Act gelden.
+    herkomst: ["2.5"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: tussenpersoon
+    short: Via reseller
+    section: Wat wordt er ingekocht
+    label: Sluit u het contract met een reseller in plaats van met de maker of beheerder?
+    herkomst: ["2.5"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: vervanging
+    short: Vervanging
+    section: Wat wordt er ingekocht
+    label: Vervangt de oplossing een bestaand systeem waarvan gegevens over moeten?
+    herkomst: ["1.1"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: langlopend
+    short: Langlopend
+    section: Wat wordt er ingekocht
+    label: Duurt het contract inclusief opties en verlengingen langer dan 4 jaar?
+    herkomst: ["7.2"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: raming_boven_fsr
+    short: Boven FSR-drempel
+    section: Wat wordt er ingekocht
+    label: Is de geraamde opdrachtwaarde 250 miljoen euro of meer?
+    herkomst: ["7.2"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: organisatie
+    short: Organisatie
+    section: Wat wordt er ingekocht
+    label: Voor welk type organisatie is de inkoop?
+    help: Bepaalt welke algemene inkoopvoorwaarden gelden (GIBIT of ARBIT).
+    herkomst: ["6"]
+    options:
+      - {value: gemeente, label: Gemeente (of gemeenschappelijke regeling, zoals een GGD)}
+      - {value: rijk, label: Rijksoverheid}
+      - {value: overig, label: Provincie, waterschap of andere organisatie}
+
+  # --- Gebruikers en koppelingen ----------------------------------------------
+  - key: burgerportaal
+    short: Voor burgers
+    section: Gebruikers en koppelingen
+    label: Gebruiken burgers of ondernemers de oplossing direct (website, app, portaal)?
+    herkomst: ["2.2"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: koppelingen
+    short: Koppelingen
+    section: Gebruikers en koppelingen
+    label: Wisselt de oplossing gegevens uit met andere systemen, basisregistraties of ketenpartners?
+    herkomst: ["2.4"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: grensoverschrijdend
+    short: Grensoverschrijdend
+    section: Gebruikers en koppelingen
+    label: Wisselt de oplossing gegevens uit met overheden in andere EU-lidstaten?
+    herkomst: ["2.4"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: gedeeld_gebruik
+    short: Gedeeld gebruik
+    section: Gebruikers en koppelingen
+    label: Gebruiken meerdere organisaties deze oplossing samen?
+    herkomst: ["2.7"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: offline_gebruik
+    short: Offline
+    section: Gebruikers en koppelingen
+    label: Moet de oplossing offline werken en later synchroniseren?
+    herkomst: ["2.3"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: ai
+    short: AI
+    section: Gebruikers en koppelingen
+    label: Zit er AI in de oplossing, of wordt die verwacht?
+    herkomst: ["2.6"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  # --- Gegevens ---------------------------------------------------------------
+  - key: persoonsgegevens
+    short: Persoonsgegevens
+    section: Gegevens
+    label: Verwerkt de oplossing persoonsgegevens?
+    help: Gebruikersaccounts tellen ook mee. Vraag het uw privacy officer als u twijfelt.
+    herkomst: ["3.1", "toets V5"]
+    afgeleid: "toets V5 = ja -> ja; V5 = nee -> nee; V5 = weet ik niet -> onbekend"
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: zeer_gevoelig
+    short: Zeer gevoelig
+    section: Gegevens
+    label: Gaat het om bijzondere of strafrechtelijke persoonsgegevens, gerubriceerde informatie of V = geheim?
+    help: Bijvoorbeeld medische gegevens of gegevens over arrestanten.
+    herkomst: ["3.1", "3.4", "toets V"]
+    afgeleid: "toets V = geheim -> ja; anders vragen"
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: zorg
+    short: Zorggegevens
+    section: Gegevens
+    label: Gaat het om medische gegevens van een zorgaanbieder (medisch dossier)?
+    herkomst: ["3.1", "4.3"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  # --- Kritikaliteit (uit de classificatietoets) -------------------------------
+  - key: beschikbaarheid_hoog
+    short: B hoog
+    section: Kritikaliteit
+    label: Is de beschikbaarheid hoog geclassificeerd (B 4 of 5 in de toets)?
+    herkomst: ["4.1", "4.2", "toets B"]
+    afgeleid: "toets B >= 4 -> ja; B <= 3 -> nee; B onbekend -> onbekend"
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: integriteit_hoog
+    short: I hoog
+    section: Kritikaliteit
+    label: Is de integriteit hoog geclassificeerd (I 4 of 5 in de toets)?
+    herkomst: ["toets I"]
+    afgeleid: "toets I >= 4 -> ja; I <= 3 -> nee; I onbekend -> onbekend"
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: hoge_burgerimpact
+    short: Burgerimpact
+    section: Kritikaliteit
+    label: Kunnen fouten of misbruik grote gevolgen hebben voor burgers (geld, rechten, uitsluiting)?
+    herkomst: ["4.5"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: wettelijke_taak
+    short: Wettelijke taak
+    section: Kritikaliteit
+    label: Ondersteunt de oplossing een wettelijke taak met vaste termijnen of plichten (bijv. Wet BAG, Wet BRP)?
+    herkomst: ["1.5", "4.4"]
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: kritiek_proces
+    short: Kritiek proces
+    section: Kritikaliteit
+    label: Staat het ondersteunde proces op de IBD-lijst van kritieke processen?
+    herkomst: ["4.3"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: onder_cbw
+    short: Onder Cbw
+    section: Kritikaliteit
+    label: Valt uw organisatie onder de Cyberbeveiligingswet (essentiële of belangrijke entiteit)?
+    help: Overheidsorganisaties vallen er in de regel onder; check het bij uw CISO.
+    herkomst: ["4.3"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
+
+  - key: kritieke_entiteit
+    short: Kritieke entiteit
+    section: Kritikaliteit
+    label: Is uw organisatie aangewezen als kritieke entiteit onder de Wwke?
+    herkomst: ["4.3"]
+    unknown: true
+    options: [{value: true, label: "Ja"}, {value: false, label: "Nee"}]
