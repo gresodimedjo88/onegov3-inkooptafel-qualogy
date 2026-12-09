@@ -1,0 +1,186 @@
+// Gedeelde hulpjes: inhoud ophalen, rekenen via de OpenFisca-API, opslaan, DOM bouwen.
+// Hier staan geen regels: elke uitkomst komt van /api/calculate of /api/trace.
+
+const WIZARD_KEY = "inkooptafel.wizard.v1";
+const TOETS_KEY = "inkooptafel.toets.v1";
+let inhoudCache = null;
+
+export async function inhoud() {
+  if (!inhoudCache) {
+    const r = await fetch("/content.json");
+    if (!r.ok) throw new Error("content.json niet geladen (" + r.status + ")");
+    inhoudCache = await r.json();
+  }
+  return inhoudCache;
+}
+
+function verzoek(entiteiten, uitvoer, periode) {
+  const inkopen = {};
+  for (const [id, invoer] of Object.entries(entiteiten)) {
+    const e = {};
+    for (const [k, v] of Object.entries(invoer)) e[k] = { [periode]: v };
+    for (const k of uitvoer) if (!(k in invoer)) e[k] = { [periode]: null };
+    inkopen[id] = e;
+  }
+  return { inkopen };
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("OpenFisca gaf een fout: " + JSON.stringify(data).slice(0, 400));
+  return data;
+}
+
+// Rekent met OpenFisca. entiteiten: {id: {variabele: waarde}}. Geeft {id: {variabele: waarde}}.
+export async function bereken(entiteiten, uitvoer, api = "/api") {
+  const { periode } = await inhoud();
+  const data = await post(api + "/calculate", verzoek(entiteiten, uitvoer, periode));
+  const uit = {};
+  for (const [id, vars] of Object.entries(data.inkopen)) {
+    uit[id] = {};
+    for (const [k, per] of Object.entries(vars)) uit[id][k] = per[periode];
+  }
+  return uit;
+}
+
+// De volledige rekensporen van OpenFisca voor één inkoop: {variabele: {waarde, afhankelijk, parameters}}.
+export async function spoor(invoer, uitvoer, api = "/api") {
+  const { periode } = await inhoud();
+  const data = await post(api + "/trace", verzoek({ i: invoer }, uitvoer, periode));
+  const uit = {};
+  const kaal = (s) => s.replace(/<[^>]*>$/, "");
+  for (const [k, t] of Object.entries(data.trace)) {
+    uit[kaal(k)] = { waarde: t.value[0], afhankelijk: t.dependencies.map(kaal), parameters: t.parameters };
+  }
+  return uit;
+}
+
+export function laad(key, standaard) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? standaard; } catch { return standaard; }
+}
+export function bewaar(key, waarde) { localStorage.setItem(key, JSON.stringify(waarde)); }
+export const KEYS = { WIZARD_KEY, TOETS_KEY };
+
+// Een nieuwe wizardstaat, gevuld met een case.
+export function caseStaat(c, basis = {}) {
+  return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
+           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false };
+}
+
+export async function wizardStaat() {
+  const c = await inhoud();
+  return laad(WIZARD_KEY, null) ?? caseStaat(c.cases[0]);
+}
+
+// De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
+export function wizardInvoer(s, toets) {
+  const inv = { seal_niveau: s.seal, ...s.scope };
+  if (s.volledig && toets) Object.assign(inv, toets.invoer);
+  else Object.assign(inv, { oordeel_proceseigenaar: s.kort.pk, beschikbaarheid_kort: s.kort.b,
+                            integriteit_kort: s.kort.i, vertrouwelijkheid_kort: s.kort.v });
+  return inv;
+}
+
+export function toetsStaat() { return laad(TOETS_KEY, null); }
+
+// Alle uitkomsten die de pagina's tonen.
+export function uitvoerVariabelen(c) {
+  return ["seal_gebruikt", "seal_is_aanname", "proceskritikaliteit", "proceskritikaliteit_reden", "beschikbaarheid",
+          "integriteit", "vertrouwelijkheid", "beschikbaarheid_bepaald_door", "integriteit_bepaald_door",
+          "vertrouwelijkheid_bepaald_door", "leveranciersafhankelijk",
+          ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).map((k) => "seal_sov_" + k),
+          ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
+          ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id)];
+}
+
+// Splits de eisen naar status. Geeft {in, open, uit} met per eis {eis, reden}.
+export function groepeer(c, res, eisen = c.eisen) {
+  const g = { in: [], open: [], uit: [] };
+  for (const e of eisen) {
+    const st = res[e.var];
+    const item = { eis: e, reden: res[e.var + "_reden"] };
+    if (st === "opgenomen") g.in.push(item); else if (st === "open") g.open.push(item); else g.uit.push(item);
+  }
+  return g;
+}
+
+export function niveauNaam(c, n) { return (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+
+// Leesbare uitleg bij een eis en zijn status (alleen tekst; de status komt van OpenFisca).
+export function uitleg(c, res, e, status, reden) {
+  const actief = e.sov.length ? e.sov.map((k) => res["seal_sov_" + k]) : [res.seal_gebruikt];
+  if (status === "opgenomen") {
+    return e.floor ? "Wettelijke verplichting; geldt op elk niveau."
+      : "Hoort bij niveau " + [...new Set(actief)].map((n) => c.niveaus[n]).join("/") + " en past bij je antwoorden.";
+  }
+  if (status === "open") return "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
+  if (reden === "niveau") {
+    const voor = e.sov.length ? " voor " + e.sov.map((k) => c.onderwerpen[k].replace(/^./, (x) => x.toLowerCase())).join(" en ") : "";
+    return "Niet nodig op niveau " + niveauNaam(c, actief[0]) + voor + ": deze eis hoort bij " +
+      e.levels.map((n) => c.niveaus[n]).join(", ") + ".";
+  }
+  return e.why_not[reden] || "Past niet bij je antwoord op \"" + vraag(c, reden).label + "\".";
+}
+
+export function vraag(c, key) { return c.vragen.find((q) => q.key === key) || { label: key, short: key }; }
+
+export function bron(e) { return e.source_name + (e.article ? " " + e.article : ""); }
+
+// Klein DOM-hulpje: h("div", {class: "x", onclick}, kind, "tekst", ...)
+export function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+export function kopSchermen(actief) {
+  const link = (href, tekst) => h("a", { href, "aria-current": actief === href ? "page" : null }, tekst);
+  return h("header", { class: "top" }, h("div", { class: "in" },
+    h("strong", {}, "Inkooptafel"), h("span", { class: "sub" }, "Achter de schermen:"),
+    link("vier-cases.html", "Vier cases"), link("beleid.html", "Beleid als code"),
+    link("toets.html", "Classificatietoets"), link("samenhang.html", "Hoe het samenhangt"),
+    h("a", { href: "index.html", class: "rechts" }, "‹ Terug naar de wizard")));
+}
+
+export function fout(main, err) {
+  main.prepend(h("div", { class: "fout", role: "alert" }, "Er ging iets mis: " + err.message +
+    ". Draait de server? Start hem met: python submissions/qualogy/serve.py"));
+}
+
+export function mailto(onderwerp, tekst) {
+  return "mailto:?subject=" + encodeURIComponent(onderwerp) + "&body=" + encodeURIComponent(tekst);
+}
+
+// Het PvE-fragment als Markdown.
+export function markdown(c, s, res, g) {
+  const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
+  const L = ["# PvE-fragment digitale autonomie · " + caseNaam, "",
+    "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: niveau onbekend, navragen bij de informatiemanager)" : "")];
+  const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
+  for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
+  const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
+  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._";
+  L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
+  L.push("", "## 2. Gunningscriteria (" + gun.length + ")", ...gun.map(regel));
+  L.push("", "## 3. Nog te beantwoorden (" + g.open.length + ")",
+    ...g.open.map((x) => "- " + x.eis.title + ": " + vraag(c, x.reden).label));
+  L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
+    ...g.uit.map((x) => "- **" + x.eis.title + "**: " + uitleg(c, res, x.eis, "weggelaten", x.reden)));
+  L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
+  return L.join("\n");
+}
+
+export function download(naam, tekst, type = "text/markdown") {
+  const a = h("a", { href: URL.createObjectURL(new Blob([tekst], { type })), download: naam });
+  document.body.append(a); a.click(); a.remove();
+}
