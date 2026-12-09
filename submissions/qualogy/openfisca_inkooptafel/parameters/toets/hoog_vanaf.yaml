@@ -1,0 +1,7 @@
+description: Vanaf deze B- of I-score geldt een score als hoog
+values:
+  2024-01-01:
+    value: 4
+metadata:
+  unit: score 1-5
+  bron: Aanname van het team; de toets geeft geen drempel.

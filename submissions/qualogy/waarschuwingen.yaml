@@ -1,0 +1,15 @@
+# Waarschuwingen bij de eisenset (het label "Onderbouw" in de wizard).
+# Een waarschuwing geldt als alle eisen onder als_opgenomen in het bestek staan, en geen van de
+# waarschuwingen onder behalve geldt. OpenFisca maakt per waarschuwing een variabele
+# (waarschuwing_<id>); de tekst staat bij de eis waar hij hoort.
+waarschuwingen:
+  - id: markt_versmald
+    als_opgenomen: [EU-OPERATIONS, CUSTOMER-KEYS]
+    tekst:
+      EU-OPERATIONS: Samen met sleutelbeheer bij de opdrachtgever versmalt dit de markt. Leg in het bestek vast dat het volgt uit de gevoelige gegevens.
+      CUSTOMER-KEYS: Samen met beheer vanuit de EU versmalt dit de markt. Onderbouw het met de gevoeligheid van de gegevens.
+  - id: eu_beheer_als_uitkomst
+    als_opgenomen: [EU-OPERATIONS]
+    behalve: [markt_versmald]
+    tekst:
+      EU-OPERATIONS: Volgt uit het hoge niveau voor beheer. Formuleer het als uitkomst (beheer vanuit de EU), niet als land van herkomst.

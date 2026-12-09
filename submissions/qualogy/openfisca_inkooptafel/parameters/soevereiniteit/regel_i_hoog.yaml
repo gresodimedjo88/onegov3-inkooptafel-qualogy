@@ -1,0 +1,8 @@
+description: Hoge integriteit (I-HOOG)
+sov_7:
+  description: SEAL-niveau voor SOV-7 Beveiliging en naleving als deze regel geldt
+  values:
+    2024-01-01:
+      value: 3
+  metadata:
+    unit: SEAL-niveau

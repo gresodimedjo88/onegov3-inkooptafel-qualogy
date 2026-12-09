@@ -1,0 +1,15 @@
+description: Vertrouwelijke gegevens (V-VERTROUWELIJK)
+sov_2:
+  description: SEAL-niveau voor SOV-2 Juridisch en jurisdictie als deze regel geldt
+  values:
+    2024-01-01:
+      value: 2
+  metadata:
+    unit: SEAL-niveau
+sov_3:
+  description: SEAL-niveau voor SOV-3 Data en AI als deze regel geldt
+  values:
+    2024-01-01:
+      value: 2
+  metadata:
+    unit: SEAL-niveau

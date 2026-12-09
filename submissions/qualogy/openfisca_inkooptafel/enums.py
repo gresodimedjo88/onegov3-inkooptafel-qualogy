@@ -1,0 +1,70 @@
+"""Vaste antwoordlijsten. "onbekend" en "niet_ingevuld" zijn expliciet: de tool gokt niet."""
+
+from openfisca_core.indexed_enums import Enum
+
+
+class JaNee(Enum):
+    onbekend = "Weet ik niet"
+    ja = "Ja"
+    nee = "Nee"
+
+
+class Antwoord(Enum):
+    """Antwoord op een vertrouwelijkheidsvraag (V1-V8)."""
+
+    niet_beantwoord = "Niet beantwoord"
+    ja = "Ja"
+    nee = "Nee"
+    weet_ik_niet = "Weet ik niet"
+
+
+class HoogLaag(Enum):
+    """Korte toets voor beschikbaarheid en integriteit."""
+
+    niet_ingevuld = "Niet ingevuld"
+    laag = "Laag"
+    hoog = "Hoog"
+
+
+class Kritikaliteit(Enum):
+    onbekend = "Onbekend"
+    kritiek = "Kritiek"
+    kern = "Kern"
+    ondersteunend = "Ondersteunend"
+    beoordeling_nodig = "Oordeel van de proceseigenaar nodig"
+
+
+class Oordeel(Enum):
+    """Oordeel van de proceseigenaar; ook de korte toetsvraag 'Hoe belangrijk is het proces?'."""
+
+    niet_ingevuld = "Niet ingevuld"
+    kritiek = "Kritiek"
+    kern = "Kern"
+    ondersteunend = "Ondersteunend"
+    onbekend = "Onbekend"
+
+
+class Vertrouwelijkheid(Enum):
+    onbekend = "Onbekend"
+    openbaar = "Openbaar"
+    vertrouwelijk = "Vertrouwelijk"
+    geheim = "Geheim"
+
+
+class VertrouwelijkheidKort(Enum):
+    niet_ingevuld = "Niet ingevuld"
+    openbaar = "Openbaar"
+    vertrouwelijk = "Vertrouwelijk"
+    geheim = "Geheim"
+
+
+class FormeelKritiek(Enum):
+    niet_beantwoord = "Niet beantwoord"
+    ja = "Ja"
+    nee = "Nee"
+
+
+class EisStatus(Enum):
+    opgenomen = "In je bestek"
+    open = "Te doen: hangt af van een open vraag"
+    weggelaten = "Niet nodig"

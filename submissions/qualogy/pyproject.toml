@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openfisca-inkooptafel"
+version = "0.1.0"
+description = "Inkooptafel (OneGov #3, team Qualogy): classificatietoets en eisenselectie als OpenFisca-model"
+requires-python = ">=3.11"
+license = {text = "EUPL-1.2"}
+dependencies = [
+  "openfisca-core[web-api]>=46,<47",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+include = ["openfisca_inkooptafel*"]
+
+[tool.setuptools.package-data]
+openfisca_inkooptafel = ["parameters/**/*.yaml", "reforms/*.yaml"]
