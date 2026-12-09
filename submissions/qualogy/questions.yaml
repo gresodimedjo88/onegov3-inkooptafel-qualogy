@@ -1,0 +1,61 @@
+# De vragen aan de inkoper. Elke key is een feit over de inkoop dat requirements.yaml gebruikt.
+# `section` groepeert vragen per scherm (twee per scherm in de wizard); `short` noemt het feit
+# in regels en diagram. `unknown: true` voegt "Weet ik niet" toe: het feit blijft open en de tool vraagt
+# door in plaats van te gokken (de toetsregel: "weet ik niet" betekent uitzoeken, niet "nee").
+
+questions:
+  - key: soort_inkoop
+    short: Wat je koopt
+    section: De inkoop
+    label: Wat koop je in?
+    options:
+      - {value: licenties, label: Alleen licenties}
+      - {value: saas, label: Een SaaS-module}
+      - {value: applicatie, label: Een volledige applicatie}
+      - {value: hosting, label: Hosting en beheer}
+
+  - key: leverancier_beheert_dienst
+    short: Leverancier beheert
+    section: De inkoop
+    label: Beheert de leverancier de dienst of bewaart hij je gegevens?
+    help: "Nee als je alleen licenties koopt en de software zelf (of via een andere partij) beheert."
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: persoonsgegevens
+    short: Persoonsgegevens
+    section: De gegevens
+    label: Verwerkt de dienst persoonsgegevens?
+    help: "Ook gebruikersaccounts tellen mee. Twijfel je? Vraag het je privacyfunctionaris."
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: hooggerubriceerd
+    short: Gevoelige gegevens
+    section: De gegevens
+    label: Gaat het om bijzondere of zeer gevoelige gegevens?
+    help: "Bijvoorbeeld medische gegevens, strafrechtelijke gegevens, of toetsuitkomst V = Geheim."
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: gedeeld_gebruik
+    short: Gedeeld gebruik
+    section: Het gebruik
+    label: Gebruiken meerdere organisaties deze dienst?
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: ai
+    short: Gebruikt AI
+    section: Het gebruik
+    label: Gebruikt de dienst AI?
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}

@@ -1,0 +1,169 @@
+# Eisenbibliotheek (starter). Formaat: data/schemas/requirements.schema.json.
+#
+# STARTERINHOUD: de teksten zijn geschreven vanuit de openbare bronnen in `source`
+# (id's uit data/sources.yaml), maar moeten nog door iemand met kennis van inkoop of
+# informatiebeveiliging tegen die bron worden gecontroleerd. Geen juridisch advies.
+# Breid dit bestand uit: OpenFisca maakt per eis een variabele (openfisca_inkooptafel/eisen.py).
+#
+# Afspraken:
+# - floor: true   = minimum uit wet- of regelgeving; geldt op elk SEAL-niveau als de voorwaarden kloppen.
+# - applies_when  = feiten over de inkoop die moeten kloppen (een lijst betekent "een van").
+# - why_not       = per feit de reden die de inkoper kan geven als het niet klopt.
+
+requirements:
+  - id: AVG-PROCESSOR
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Verwerkersovereenkomst
+    text: De leverancier tekent een verwerkersovereenkomst die voldoet aan artikel 28 AVG, voordat hij persoonsgegevens verwerkt.
+    applies_when:
+      leverancier_beheert_dienst: true
+      persoonsgegevens: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert de dienst niet en bewaart geen gegevens, dus er is geen verwerkersrelatie.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt, dus artikel 28 AVG is niet van toepassing.
+    source: avg
+    article: art. 28
+
+  - id: CBW-SUPPLY-CHAIN
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Zorgplicht ketenbeveiliging
+    text: De leverancier ondersteunt de zorgplicht van de opdrachtgever onder de Cyberbeveiligingswet, inclusief het onverwijld melden van beveiligingsincidenten die de dienst raken.
+    applies_when:
+      leverancier_beheert_dienst: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is in dit contract geen ketenrisico onder de Cyberbeveiligingswet.
+    source: cbw
+
+  - id: EEA-PROCESSING
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Persoonsgegevens blijven in de EER
+    text: Persoonsgegevens worden uitsluitend binnen de Europese Economische Ruimte opgeslagen en verwerkt.
+    applies_when:
+      leverancier_beheert_dienst: true
+      persoonsgegevens: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier slaat geen gegevens van je op en verwerkt ze niet.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+    source: avg
+    article: hfst. V
+
+  - id: EXIT-DATA
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Gegevens terug bij exit
+    text: Aan het einde van het contract levert de leverancier alle gegevens binnen een afgesproken termijn terug in een open, gedocumenteerd formaat, en verwijdert ze daarna.
+    applies_when:
+      leverancier_beheert_dienst: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier bewaart geen gegevens van je, dus er valt bij exit niets terug te geven.
+    source: handreiking-exit
+
+  - id: EXIT-JOINT
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Exitplan voor elke deelnemer
+    text: Het exitplan dekt elke organisatie die de dienst gebruikt, inclusief hoe en in welke volgorde elke organisatie haar eigen gegevens terugkrijgt.
+    applies_when:
+      leverancier_beheert_dienst: true
+      gedeeld_gebruik: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier bewaart geen gegevens van je, dus er valt bij exit niets terug te geven.
+      gedeeld_gebruik: Alleen jouw organisatie gebruikt de dienst, dus de standaard exitclausule volstaat.
+    source: gibit
+
+  - id: CUSTOMER-KEYS
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Sleutelbeheer bij de opdrachtgever
+    text: De sleutels waarmee de gegevens worden versleuteld, beheert de opdrachtgever, niet de leverancier.
+    applies_when:
+      leverancier_beheert_dienst: true
+      hooggerubriceerd: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier slaat geen gegevens van je op.
+      hooggerubriceerd: Geen bijzondere of zeer gevoelige gegevens, dus de standaardversleuteling van de leverancier is proportioneel.
+    source: ecsf
+
+  - id: EU-OPERATIONS
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Beheer vanuit de EU
+    text: Beheer, onderhoud en ondersteuning van de dienst worden vanuit de EU uitgevoerd.
+    applies_when:
+      leverancier_beheert_dienst: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    source: ecsf
+
+  - id: REPATRIATION
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Terugverhuizen uit de publieke cloud
+    text: De leverancier kan applicaties binnen een afgesproken termijn en tegen afgesproken kosten terugverhuizen uit een publieke cloud naar de eigen hostingomgeving.
+    applies_when:
+      soort_inkoop: hosting
+    why_not:
+      soort_inkoop: Je koopt geen hosting, dus verhuizen tussen hostingomgevingen hoort niet bij dit contract.
+    source: handreikingen-ict-sourcing
+
+  - id: NO-AI-TRAINING
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Geen AI-training op jouw gegevens
+    text: Gegevens van de opdrachtgever worden niet gebruikt om AI-modellen te trainen of te verbeteren, niet door de leverancier en niet door derden.
+    applies_when:
+      ai: true
+    why_not:
+      ai: De dienst bevat geen AI.
+    source: avg
+    article: art. 5 lid 1 sub b
+
+  - id: OPEN-STANDARDS
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: gunningscriterium
+    title: Open standaarden voor koppelingen en export
+    text: Inschrijvingen worden beoordeeld op de mate waarin de dienst open standaarden gebruikt voor koppelingen en data-export.
+    applies_when:
+      soort_inkoop: [saas, applicatie, hosting]
+    why_not:
+      soort_inkoop: Je koopt alleen licenties, geen koppelingen of gegevensuitwisseling.
+    source: nora
+
+  - id: OPEN-FILE-FORMATS
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Bestanden leesbaar zonder licentie
+    text: Bestanden die met de software zijn gemaakt, zijn te openen en te exporteren in een open formaat, ook zonder geldige licentie.
+    applies_when:
+      soort_inkoop: licenties
+    why_not:
+      soort_inkoop: Alleen relevant als je licenties koopt; bij een dienst regelen de exit-eisen de export van gegevens.
+    source: nora
+
+  - id: SOVEREIGNTY-SCORE
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-1]
+    type: gunningscriterium
+    title: Extra punten boven het SEAL-minimum
+    text: Inschrijvingen die het minimale SEAL-niveau halen, krijgen punten voor hoe ver ze er per soevereiniteitsdoel boven uitkomen.
+    applies_when:
+      leverancier_beheert_dienst: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst waarvan je de soevereiniteit kunt scoren.
+    source: ecsf

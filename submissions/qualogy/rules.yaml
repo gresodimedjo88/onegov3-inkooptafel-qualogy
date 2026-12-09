@@ -16,7 +16,7 @@ rules:
     sovereignty:
       SOV-2: SEAL-3
       SOV-3: SEAL-3
-    rationale: Secret data must stay under enforceable EU jurisdiction, with at most marginal non-EU control over the data.
+    rationale: Geheime gegevens blijven onder afdwingbaar EU-recht, met hooguit marginale invloed van buiten de EU.
 
   - id: V-VERTROUWELIJK
     when:
@@ -24,14 +24,14 @@ rules:
     sovereignty:
       SOV-2: SEAL-2
       SOV-3: SEAL-2
-    rationale: Confidential data, including personal data, needs EU law that applies and can be enforced.
+    rationale: Vertrouwelijke gegevens, ook persoonsgegevens, vragen om EU-recht dat geldt en afdwingbaar is.
 
   - id: V-OPENBAAR
     when:
       v_in: [openbaar]
     sovereignty:
       SOV-3: SEAL-1
-    rationale: The data is public, so data sovereignty can stay at the lowest level; other objectives still count.
+    rationale: De gegevens zijn openbaar, dus datasoevereiniteit kan op het laagste niveau; andere doelen tellen nog wel.
 
   - id: KERN-LEVERANCIER
     when:
@@ -39,7 +39,7 @@ rules:
       leveranciersafhankelijk: true
     sovereignty:
       SOV-4: SEAL-2
-    rationale: A core or critical process that depends on a supplier needs workable exit and transfer.
+    rationale: Een kern- of kritiek proces dat van een leverancier afhangt, vraagt om een werkbare exit en overdracht.
 
   - id: B-HOOG-LEVERANCIER
     when:
@@ -47,11 +47,11 @@ rules:
       leveranciersafhankelijk: true
     sovereignty:
       SOV-4: SEAL-3
-    rationale: When an outage is felt within a day and a supplier runs the service, operations must continue under EU control.
+    rationale: "Uitval is binnen een dag merkbaar en een leverancier beheert de dienst: het beheer moet onder EU-controle doorgaan."
 
   - id: I-HOOG
     when:
       i_min: 4
     sovereignty:
       SOV-7: SEAL-3
-    rationale: High integrity needs security and compliance controls the buyer can verify under EU rules.
+    rationale: "Fouten in de gegevens hebben grote gevolgen: beveiliging en naleving moeten onder EU-regels controleerbaar zijn."
