@@ -1,0 +1,144 @@
+"""Teksten voor de interface (content.json): vragen, eisen, cases, toets en uitleg.
+
+Geen beslislogica: alles wat de wizard laat zien als uitkomst, komt uit de OpenFisca-API.
+Dit bestand verzamelt alleen de leesbare teksten en de namen die de API verwacht.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from . import bronnen, feiten, soevereiniteit, toets
+
+NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
+NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
+                 3: "hooguit marginale invloed van buiten de EU", 4: "volledig onder EU-controle"}
+ONDERWERP = {1: "Strategie", 2: "Welk recht geldt", 3: "Gegevens en AI", 4: "Beheer en continuïteit",
+             5: "Toeleveringsketen", 6: "Technologie", 7: "Beveiliging", 8: "Milieu"}
+PERIODE = "2026"
+
+
+def _waarde(vraag_key: str, waarde) -> str:
+    if waarde is None:
+        return "onbekend"
+    return feiten.lid(vraag_key, waarde).name
+
+
+def _eis(e: dict) -> dict:
+    bron = bronnen.bronnen().get(e["source"], {"name": e["source"]})
+    return {
+        "id": e["id"], "var": bronnen.eis_variabele(e["id"]), "title": e.get("title", e["id"]), "text": e["text"],
+        "type": e["type"], "floor": bool(e.get("floor")), "levels": [int(x.split("-")[1]) for x in e["levels"]],
+        "sov": [int(s.split("-")[1]) for s in e.get("sov") or []],
+        "applies_when": {k: [_waarde(k, w) for w in (v if isinstance(v, list) else [v])]
+                         for k, v in (e.get("applies_when") or {}).items()},
+        "why_not": e.get("why_not") or {}, "source": e["source"], "source_name": bron["name"],
+        "source_url": bron.get("url"), "article": e.get("article"),
+    }
+
+
+def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
+    prof = doc.get("profile") or {}
+
+    def hl(score):
+        return "niet_ingevuld" if score is None else ("hoog" if score >= hoog_vanaf else "laag")
+
+    pk = prof.get("proceskritikaliteit")
+    v = prof.get("V")
+    return {
+        "key": key, "label": labels.get(key, doc["name"]), "name": doc["name"],
+        "seal": int(doc["seal"].split("-")[1]),
+        "scope": {k: _waarde(k, w) for k, w in doc["scope"].items()},
+        "profiel": prof,
+        "kort": {"pk": pk if pk in ("kritiek", "kern", "ondersteunend") else "niet_ingevuld",
+                 "b": hl(prof.get("B")), "i": hl(prof.get("I")),
+                 "v": v if v in ("openbaar", "vertrouwelijk", "geheim") else "niet_ingevuld"},
+    }
+
+
+def _toets() -> dict:
+    t = bronnen.toets()
+    biv = t["biv"]
+    return {
+        "schaal": {s["score"]: s["label"] for s in biv["scale"]},
+        "beschikbaarheid": {"vraag": biv["beschikbaarheid"]["question"], "noot": biv["beschikbaarheid"]["note"],
+                            "bio2": biv["beschikbaarheid"]["bio2_advice"],
+                            "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"],
+                                        "keuzes": [{"label": k, "naam": toets.B_KEUZES[q["id"]][k], "score": s}
+                                                   for k, s in q["choices"].items()]}
+                                       for q in biv["beschikbaarheid"]["questions"]]},
+        "integriteit": {"vraag": biv["integriteit"]["question"], "noot": biv["integriteit"]["note"],
+                        "bio2": biv["integriteit"]["bio2_advice"],
+                        "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"]}
+                                   for q in biv["integriteit"]["questions"]]},
+        "vertrouwelijkheid": {"niveaus": biv["vertrouwelijkheid"]["levels"],
+                              "regels": biv["vertrouwelijkheid"]["decision_rules"],
+                              "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"]}
+                                         for q in biv["vertrouwelijkheid"]["questions"]]},
+        "proceskritikaliteit": {
+            "waarden": t["proceskritikaliteit"]["values"],
+            "gevolg_72u": [{"label": k, "naam": bronnen.naam(k)} for k in t["proceskritikaliteit"]["inputs"]["gevolg_72u"]],
+            "noodoplossing": [{"label": k, "naam": bronnen.naam(k)}
+                              for k in t["proceskritikaliteit"]["inputs"]["noodoplossing"]],
+        },
+        "vervolg": t.get("follow_up", []),
+    }
+
+
+def _voorbeeld() -> dict:
+    """De voorbeeldtoets (tooling/examples) als API-invoer."""
+    a = yaml.safe_load((bronnen.REPO / "tooling" / "examples" / "assessment-example.yaml").read_text("utf-8"))
+    a = a["assessment"]
+    uit = {}
+    pk = a.get("proceskritikaliteit", {})
+    if "formeel_kritiek" in pk:
+        uit["formeel_kritiek"] = "ja" if pk["formeel_kritiek"] else "nee"
+    for k in ("gevolg_72u", "noodoplossing"):
+        if k in pk:
+            uit[k] = bronnen.naam(pk[k])
+    if "oordeel" in pk:
+        uit["oordeel_proceseigenaar"] = pk["oordeel"]
+    uit |= {q: toets.B_KEUZES[q][c] for q, c in a.get("beschikbaarheid", {}).items()}
+    uit |= dict(a.get("integriteit", {}))
+    uit |= {q: bronnen.naam(x) for q, x in a.get("vertrouwelijkheid", {}).items()}
+    return {"object": a["object"], "leveranciersafhankelijk": bool(a.get("leveranciersafhankelijk")), "invoer": uit}
+
+
+def bouw(tbs) -> dict:
+    p = tbs.parameters(f"{PERIODE}-01-01")
+    labels = yaml.safe_load((bronnen.SUBMISSION / "case_labels.yaml").read_text("utf-8")) or {}
+    cases = {pth.stem: yaml.safe_load(pth.read_text("utf-8"))
+             for pth in sorted((bronnen.SUBMISSION / "cases").glob("*.yaml"))}
+    order = list(labels) + [k for k in cases if k not in labels]
+    regels = []
+    for regel in soevereiniteit.REGELS:
+        naam = regel.__name__
+        wanneer, omdat = soevereiniteit.REGEL_UITLEG[naam]
+        regels.append({
+            "var": naam, "label": tbs.variables[naam].label, "wanneer": wanneer, "omdat": omdat,
+            "invoer": soevereiniteit.REGEL_INVOER[naam],
+            "doelen": {k: int(getattr(getattr(p.soevereiniteit, naam), f"sov_{k}"))
+                       for k in soevereiniteit.REGEL_DOELEN[naam]},
+        })
+    reform_pad = bronnen.PACKAGE / "reforms" / "data_act.yaml"
+    return {
+        "periode": PERIODE,
+        "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
+        "doelen": soevereiniteit.DOELEN, "onderwerpen": ONDERWERP,
+        "vragen": [{**q, "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
+                   for q in bronnen.vragen()],
+        "eisen": [_eis(e) for e in bronnen.eisen()],
+        "waarschuwingen": bronnen.waarschuwingen(),
+        "regels": regels,
+        "cases": [_case(k, cases[k], labels, int(p.toets.hoog_vanaf)) for k in order],
+        "toets": _toets(),
+        "voorbeeld_toets": _voorbeeld(),
+        "parameters": {"seal_bij_onbekend": int(p.aannames.seal_bij_onbekend), "hoog_vanaf": int(p.toets.hoog_vanaf),
+                       "kort_hoog": int(p.toets.kort.hoog), "kort_laag": int(p.toets.kort.laag)},
+        "bronnen": {k: {"name": v["name"], "category": v.get("category"), "url": v.get("url")}
+                    for k, v in bronnen.bronnen().items()},
+        "reform": {"eisen": [_eis(e) for e in bronnen.reform_eisen("data_act")],
+                   "yaml": Path(reform_pad).read_text("utf-8")},
+    }

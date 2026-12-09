@@ -1,5 +1,5 @@
 # cases/ggd-forensische-geneeskunde.md. SEAL-3 is our assumption (step 02 not shared).
-name: GGD forensic medicine application
+name: Forensische applicatie, GGD
 seal: SEAL-3
 # Toets outcome (our assumption): custody care cannot wait, medical data is secret.
 profile:

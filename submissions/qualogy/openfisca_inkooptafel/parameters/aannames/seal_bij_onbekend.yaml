@@ -1,0 +1,7 @@
+description: SEAL-niveau waarmee de tool rekent als de inkoper het niveau niet weet
+values:
+  2024-01-01:
+    value: 2
+metadata:
+  unit: SEAL-niveau
+  bron: Aanname van het team (prototype). Gemiddeld; komt als aanname in de export.

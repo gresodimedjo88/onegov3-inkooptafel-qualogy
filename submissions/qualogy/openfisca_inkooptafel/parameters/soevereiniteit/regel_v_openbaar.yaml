@@ -1,0 +1,8 @@
+description: Openbare gegevens (V-OPENBAAR)
+sov_3:
+  description: SEAL-niveau voor SOV-3 Data en AI als deze regel geldt
+  values:
+    2024-01-01:
+      value: 1
+  metadata:
+    unit: SEAL-niveau

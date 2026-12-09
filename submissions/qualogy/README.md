@@ -1,0 +1,82 @@
+# Inkooptafel: eisen die passen bij je inkoop
+
+A five-minute wizard for buyers in Dutch municipalities. From a SEAL level (EU Cloud Sovereignty Framework) and six questions about the purchase, it gives the digital-autonomy requirements for the tender, with source and article:
+
+- **In je bestek**: requirements whose SEAL level fits (or that are a legal floor) and whose conditions hold.
+- **Te doen**: requirements that depend on a question answered with "Weet ik niet". They are never dropped silently.
+- **Niet nodig**: requirements left out, each with a plain reason the buyer can use to justify the choice.
+
+The export is a PvE fragment as Markdown, or printed or saved as PDF from the browser.
+
+**The rules run in [OpenFisca](https://openfisca.org/en/).** The front end is static HTML and JavaScript. It holds no rules and calls the OpenFisca Web API for every outcome. The country package `openfisca_inkooptafel` models:
+
+- the classificatietoets (B, I, V and process criticality), the full toets and the short version in the wizard;
+- the rules from toets outcome to a SEAL level per objective (`rules.yaml` as OpenFisca variables, the thresholds as parameters);
+- one variable per requirement (`eis_<id>`: opgenomen / open / weggelaten, plus `eis_<id>_reden`), generated from `requirements.yaml`.
+
+The UI is in Dutch and follows the prototype (rijkshuisstijl colours).
+
+## Run
+
+```bash
+python -m venv tooling/.venv && source tooling/.venv/bin/activate
+pip install -e "tooling[dev]" -e submissions/qualogy
+python submissions/qualogy/serve.py        # http://127.0.0.1:8000
+```
+
+`serve.py` is the single start command. It serves:
+
+| Path | What |
+|---|---|
+| `/` | The wizard (`web/index.html`) and the behind-the-scenes pages |
+| `/api` | The OpenFisca Web API for the model (`/api/calculate`, `/api/trace`, `/api/spec`, `/api/variable/<name>`, `/api/parameters`) |
+| `/api-data-act` | The same API with the Data Act reform applied |
+| `/content.json` | Texts the pages show (questions, requirement texts, sources), built from the YAML files |
+
+Options: `--host` and `--port`.
+
+## Pages
+
+- **Wizard** (`index.html`): rol → Niveau → Wat koop je in? → Jouw eisenset → Export. The information manager can refine the level with four short toets questions (high = score 4, low = score 2) or with the full toets. The summary shows which objectives move above the general level and why. Answers are kept in the browser (`localStorage`). "Stuur door" opens an email draft.
+- **Achter de schermen**:
+  - **Vier cases** (`vier-cases.html`): the twelve requirements × the four supplied cases in one OpenFisca call. Click a cell for the reason and the OpenFisca variables behind it. Also shows the SEAL level per objective and how the HenT Amsterdam tender compares with the tool's proposal.
+  - **Beleid als code** (`beleid.html`): adds a new requirement (Data Act switching) as an OpenFisca reform. It computes live, per case, what changes (`/api` against `/api-data-act`), and checks that the twelve existing requirements stay the same. Also lists the library by source and the parameters.
+  - **Classificatietoets** (`toets.html`): the full toets (process, B, I, V), with the worked example or blank. The outcome is computed live. "Gebruik in de wizard" makes the wizard use it.
+  - **Hoe het samenhangt** (`samenhang.html`): the OpenFisca trace (`/api/trace`) of the current wizard state as a diagram: answers → toets outcome and purchase facts → rules → SEAL per objective → requirements. Green counts, red is why a requirement is left out, orange is an open question. "Toon alles" also shows rules that do not fire. The same trace is listed as text below the diagram. Rendered offline with Viz.js (`web/vendor`).
+
+## What lives where
+
+| File | What | Change it to |
+|---|---|---|
+| `requirements.yaml` | The library: SEAL levels, objective (`sov`), conditions, source and article, `why_not` reasons, `floor` for legal minimums | Add or fix requirements: a new entry becomes an OpenFisca variable automatically |
+| `questions.yaml` | The purchase questions, one per fact | Ask about a new fact |
+| `waarschuwingen.yaml` | "Onderbouw" notes when certain requirements are selected together | Add a note |
+| `cases/*.yaml`, `case_labels.yaml` | The four supplied cases (scope, SEAL level, toets profile) | Add a worked case |
+| `openfisca_inkooptafel/` | The OpenFisca country package: `feiten.py` (purchase facts), `toets.py` (classificatietoets), `soevereiniteit.py` (rules → SEAL per objective), `eisen.py` (requirement variables), `parameters/` (thresholds) | Change how outcomes are computed |
+| `openfisca_inkooptafel/reforms/` | The Data Act reform (YAML + `Reform` class) | Try out a policy change |
+| `openfisca_inkooptafel/inhoud.py` | Builds `/content.json` for the pages | Show more text in the UI |
+| `web/` | The front end (no rules; every outcome comes from the API) | Change the screens |
+| `rules.yaml` | The same rules as the OpenFisca model, read by the reference engine in `tooling/inkooptafel` | Keep in step with `parameters/soevereiniteit` (a test checks this) |
+
+## Tests
+
+```bash
+pytest submissions/qualogy
+openfisca test --country-package openfisca_inkooptafel submissions/qualogy/tests/openfisca
+```
+
+- `tests/test_submission.py`: every condition has a question and a buyer-facing reason, legal floors apply at every level, unknown facts are asked about, and each case gives the expected set (reference engine).
+- `tests/test_openfisca.py`: OpenFisca against the reference engine (`tooling/inkooptafel`). It covers every combination of answers × four SEAL levels × five toets profiles, the worked example plus 400 random full toetsen, and the parameters against `rules.yaml`. It also checks that the short toets wins over individual questions, and that the Data Act reform affects only cloud services run by a supplier.
+- `tests/openfisca/cases.yaml`: OpenFisca YAML tests per case (SEAL per objective and the status of every requirement).
+
+## Assumptions and limitations
+
+- **Starter library.** The twelve requirements are written from the public sources they cite, but nobody has checked them against those sources yet. This is advice to the buyer, not legal advice.
+- **Unknown SEAL level** counts as Gemiddeld (SEAL-2). This is a parameter (`aannames/seal_bij_onbekend`) and is marked as an assumption in the export.
+- **Short toets**: "Direct merkbaar" / "Groot" count as score 4 (high), "Op te vangen" / "Beperkt" as score 2 (low). "High" means a score of 4 or more (`toets/hoog_vanaf`). These thresholds are our assumptions; the toets gives none.
+- **Toets outcomes and SEAL levels for the cases are our assumptions**, because the DACC matrix is not shared. The reseller case has no toets outcome, to show the flow works without one.
+- **The Data Act requirement is a demo** of the mechanism. Its text and conditions have not been checked legally.
+- **Answers stay in the browser** (`localStorage`); nothing is sent anywhere except to the local OpenFisca API.
+- **No LLM** is used anywhere.
+
+Viz.js (MIT) and Graphviz (EPL-1.0) are vendored in `web/vendor`; see `web/vendor/README.md`.

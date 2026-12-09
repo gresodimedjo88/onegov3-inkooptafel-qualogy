@@ -1,0 +1,140 @@
+# Verwachte uitkomst per case, vastgelegd na de vergelijking met de referentie-engines.
+# Draaien: openfisca test --country-package openfisca_inkooptafel submissions/qualogy/tests/openfisca
+# Verandert een regel of eis, dan laat deze test zien welke case anders uitkomt.
+
+- name: 'HenT Amsterdam: Hosting en beheer (HenT), Amsterdam'
+  period: 2026
+  input:
+    seal_niveau: 3
+    soort_inkoop: hosting
+    leverancier_beheert_dienst: ja
+    persoonsgegevens: ja
+    hooggerubriceerd: ja
+    gedeeld_gebruik: nee
+    ai: onbekend
+    proceskritikaliteit: kritiek
+    beschikbaarheid: 5
+    integriteit: 4
+    vertrouwelijkheid: geheim
+  output:
+    seal_sov_1: 3
+    seal_sov_2: 3
+    seal_sov_3: 3
+    seal_sov_4: 3
+    seal_sov_5: 3
+    seal_sov_6: 3
+    seal_sov_7: 3
+    seal_sov_8: 3
+    eis_avg_processor: opgenomen
+    eis_cbw_supply_chain: opgenomen
+    eis_eea_processing: opgenomen
+    eis_exit_data: opgenomen
+    eis_exit_joint: weggelaten
+    eis_customer_keys: opgenomen
+    eis_eu_operations: opgenomen
+    eis_repatriation: opgenomen
+    eis_no_ai_training: open
+    eis_open_standards: opgenomen
+    eis_open_file_formats: weggelaten
+    eis_sovereignty_score: opgenomen
+- name: 'GGD forensisch: Forensische applicatie, GGD'
+  period: 2026
+  input:
+    seal_niveau: 3
+    soort_inkoop: applicatie
+    leverancier_beheert_dienst: ja
+    persoonsgegevens: ja
+    hooggerubriceerd: ja
+    gedeeld_gebruik: ja
+    ai: nee
+    proceskritikaliteit: kritiek
+    beschikbaarheid: 4
+    integriteit: 4
+    vertrouwelijkheid: geheim
+  output:
+    seal_sov_1: 3
+    seal_sov_2: 3
+    seal_sov_3: 3
+    seal_sov_4: 3
+    seal_sov_5: 3
+    seal_sov_6: 3
+    seal_sov_7: 3
+    seal_sov_8: 3
+    eis_avg_processor: opgenomen
+    eis_cbw_supply_chain: opgenomen
+    eis_eea_processing: opgenomen
+    eis_exit_data: opgenomen
+    eis_exit_joint: opgenomen
+    eis_customer_keys: opgenomen
+    eis_eu_operations: opgenomen
+    eis_repatriation: weggelaten
+    eis_no_ai_training: weggelaten
+    eis_open_standards: opgenomen
+    eis_open_file_formats: weggelaten
+    eis_sovereignty_score: opgenomen
+- name: 'Licenties GGD-HN: Standaardsoftware via een reseller, GGD Hollands Noorden'
+  period: 2026
+  input:
+    seal_niveau: 2
+    soort_inkoop: licenties
+    leverancier_beheert_dienst: nee
+    persoonsgegevens: onbekend
+    hooggerubriceerd: onbekend
+    gedeeld_gebruik: nee
+    ai: nee
+  output:
+    seal_sov_1: 2
+    seal_sov_2: 2
+    seal_sov_3: 2
+    seal_sov_4: 2
+    seal_sov_5: 2
+    seal_sov_6: 2
+    seal_sov_7: 2
+    seal_sov_8: 2
+    eis_avg_processor: weggelaten
+    eis_cbw_supply_chain: weggelaten
+    eis_eea_processing: weggelaten
+    eis_exit_data: weggelaten
+    eis_exit_joint: weggelaten
+    eis_customer_keys: weggelaten
+    eis_eu_operations: weggelaten
+    eis_repatriation: weggelaten
+    eis_no_ai_training: weggelaten
+    eis_open_standards: weggelaten
+    eis_open_file_formats: opgenomen
+    eis_sovereignty_score: weggelaten
+- name: 'BAG Purmerend: SaaS BAG-applicatie, Purmerend'
+  period: 2026
+  input:
+    seal_niveau: 2
+    soort_inkoop: saas
+    leverancier_beheert_dienst: ja
+    persoonsgegevens: onbekend
+    hooggerubriceerd: nee
+    gedeeld_gebruik: ja
+    ai: nee
+    proceskritikaliteit: kern
+    beschikbaarheid: 4
+    integriteit: 4
+    vertrouwelijkheid: onbekend
+  output:
+    seal_sov_1: 2
+    seal_sov_2: 2
+    seal_sov_3: 2
+    seal_sov_4: 3
+    seal_sov_5: 2
+    seal_sov_6: 2
+    seal_sov_7: 3
+    seal_sov_8: 2
+    eis_avg_processor: open
+    eis_cbw_supply_chain: opgenomen
+    eis_eea_processing: open
+    eis_exit_data: opgenomen
+    eis_exit_joint: opgenomen
+    eis_customer_keys: weggelaten
+    eis_eu_operations: opgenomen
+    eis_repatriation: weggelaten
+    eis_no_ai_training: weggelaten
+    eis_open_standards: opgenomen
+    eis_open_file_formats: weggelaten
+    eis_sovereignty_score: weggelaten

@@ -1,4 +1,4 @@
-"""Tests for our library, questions and case scopes. Run: pytest submissions/team-inkooptafel"""
+"""Tests for our library, questions and case scopes. Run: pytest submissions/qualogy"""
 
 from __future__ import annotations
 

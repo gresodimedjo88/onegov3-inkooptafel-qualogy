@@ -1,0 +1,8 @@
+description: Kern- of kritiek proces dat van een leverancier afhangt (KERN-LEVERANCIER)
+sov_4:
+  description: SEAL-niveau voor SOV-4 Operationeel als deze regel geldt
+  values:
+    2024-01-01:
+      value: 2
+  metadata:
+    unit: SEAL-niveau

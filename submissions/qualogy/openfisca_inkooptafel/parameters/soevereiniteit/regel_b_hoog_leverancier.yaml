@@ -1,0 +1,8 @@
+description: Hoge beschikbaarheid en een leverancier beheert (B-HOOG-LEVERANCIER)
+sov_4:
+  description: SEAL-niveau voor SOV-4 Operationeel als deze regel geldt
+  values:
+    2024-01-01:
+      value: 3
+  metadata:
+    unit: SEAL-niveau
