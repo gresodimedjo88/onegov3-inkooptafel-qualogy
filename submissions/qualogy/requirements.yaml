@@ -1,169 +1,1523 @@
-# Eisenbibliotheek (starter). Formaat: data/schemas/requirements.schema.json.
+# Eisenbibliotheek. Formaat: data/schemas/requirements.schema.json.
+# OpenFisca maakt per eis een variabele (openfisca_inkooptafel/eisen.py); een nieuwe eis
+# hier werkt dus direct in de wizard, zonder code te wijzigen.
 #
-# STARTERINHOUD: de teksten zijn geschreven vanuit de openbare bronnen in `source`
-# (id's uit data/sources.yaml), maar moeten nog door iemand met kennis van inkoop of
-# informatiebeveiliging tegen die bron worden gecontroleerd. Geen juridisch advies.
-# Breid dit bestand uit: OpenFisca maakt per eis een variabele (openfisca_inkooptafel/eisen.py).
+# Opgebouwd volgens de teammatrix "Inkooptafel matrix eisenbronnen":
+#   SEAL bepaalt de zwaarte (levels + sov), de behoeftestelling de breedte (applies_when).
+#   laag: wet (ondergrens, floor: true) | contractvoorwaarden | normen | classificatie
+#   Aanbestedingsrecht staat onder `controles`: dat zijn toetsen op de set, geen eisen.
 #
-# Afspraken:
-# - floor: true   = minimum uit wet- of regelgeving; geldt op elk SEAL-niveau als de voorwaarden kloppen.
-# - applies_when  = feiten over de inkoop die moeten kloppen (een lijst betekent "een van").
-# - why_not       = per feit de reden die de inkoper kan geven als het niet klopt.
+# Velden per eis:
+#   levels        SEAL-niveaus waarop de eis geldt (bij floor: altijd alle)
+#   sov           soevereiniteitsdoelen (EU Cloud Sovereignty Framework) die de eis dient
+#   applies_when  feiten uit questions.yaml die moeten kloppen (een lijst betekent "een van")
+#   why_not       per feit de reden die de inkoper kan geven als de eis wegvalt
+#   rationale     waarom de eis er staat als hij wel geldt
+#   toetsing      hoe de inkoper controleert dat de leverancier voldoet
+#   marktimpact   laag | middel | hoog
+#   geldig_vanaf  datum waarop de wettelijke plicht ingaat
+#   gedekt_door   staat al in de algemene inkoopvoorwaarden: verwijzen, niet herhalen
+#   herkomst      vragen uit de behoeftestelling of toets waar de voorwaarden vandaan komen
+#
+# STATUS: opgesteld vanuit de genoemde openbare bronnen, maar elke eis moet nog door iemand
+# met kennis van inkoop, privacy of informatiebeveiliging tegen de bron worden gecontroleerd.
+# Artikelnummers van GIBIT/ARBIT zijn nog niet ingevuld. Geen SVB-materiaal (alleen via
+# Alkemio gedeeld). Advies aan de inkoper, geen juridisch advies.
 
 requirements:
-  - id: AVG-PROCESSOR
+
+  # ===========================================================================
+  # LAAG 1 - WET (ondergrens): geldt op elk SEAL-niveau zodra de voorwaarden kloppen
+  # ===========================================================================
+
+  # --- AVG --------------------------------------------------------------------
+  - id: AVG-VERWERKERSOVEREENKOMST
+    laag: wet
     floor: true
     levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-2]
     type: eis
     title: Verwerkersovereenkomst
-    text: De leverancier tekent een verwerkersovereenkomst die voldoet aan artikel 28 AVG, voordat hij persoonsgegevens verwerkt.
-    applies_when:
-      leverancier_beheert_dienst: true
-      persoonsgegevens: true
+    text: De leverancier sluit vóór de eerste verwerking een verwerkersovereenkomst die voldoet aan artikel 28 lid 3 AVG en verwerkt persoonsgegevens alleen op schriftelijke instructie van de opdrachtgever.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
     why_not:
-      leverancier_beheert_dienst: De leverancier beheert de dienst niet en bewaart geen gegevens, dus er is geen verwerkersrelatie.
+      leverancier_beheert_dienst: De leverancier draait niets en kan niet bij je gegevens, dus er is geen verwerker.
       persoonsgegevens: Er worden geen persoonsgegevens verwerkt, dus artikel 28 AVG is niet van toepassing.
+    rationale: Wettelijk verplicht zodra een leverancier persoonsgegevens namens jou verwerkt.
+    toetsing: Getekende verwerkersovereenkomst uiterlijk bij contractondertekening.
+    marktimpact: laag
+    herkomst: ["2.5", "3.1"]
     source: avg
-    article: art. 28
+    article: art. 28 lid 3
 
-  - id: CBW-SUPPLY-CHAIN
+  - id: AVG-SUBVERWERKERS
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: eis
+    title: Subverwerkers alleen met toestemming
+    text: De leverancier schakelt alleen subverwerkers in na voorafgaande schriftelijke toestemming van de opdrachtgever, legt hun dezelfde verplichtingen op en meldt voorgenomen wijzigingen vooraf.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    why_not:
+      leverancier_beheert_dienst: Er is geen verwerker, dus ook geen subverwerkers.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+    rationale: Houdt de keten van verwerkers in beeld en onder dezelfde AVG-plichten.
+    toetsing: Lijst van subverwerkers als bijlage bij de verwerkersovereenkomst.
+    marktimpact: laag
+    herkomst: ["2.5", "3.1"]
+    source: avg
+    article: art. 28 lid 2 en 4
+
+  - id: AVG-DOORGIFTE
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Geen doorgifte buiten de EER zonder grondslag
+    text: De leverancier geeft persoonsgegevens niet door naar landen buiten de EER, ook niet via toegang op afstand, tenzij er een geldige grondslag is volgens hoofdstuk V AVG en de opdrachtgever vooraf schriftelijk heeft ingestemd.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier verwerkt je gegevens niet, dus hij kan ze ook niet doorgeven.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+    rationale: Doorgifte buiten de EER mag alleen onder de voorwaarden van de AVG.
+    toetsing: Opgave van alle verwerkingslocaties en toegang op afstand, met grondslag per land.
+    marktimpact: laag
+    herkomst: ["3.1", "3.8"]
+    source: avg
+    article: art. 44-49
+
+  - id: AVG-BEVEILIGING
+    laag: wet
     floor: true
     levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-7]
     type: eis
-    title: Zorgplicht ketenbeveiliging
-    text: De leverancier ondersteunt de zorgplicht van de opdrachtgever onder de Cyberbeveiligingswet, inclusief het onverwijld melden van beveiligingsincidenten die de dienst raken.
-    applies_when:
-      leverancier_beheert_dienst: true
+    title: Passende beveiliging van persoonsgegevens
+    text: De leverancier treft passende technische en organisatorische maatregelen om persoonsgegevens te beveiligen, passend bij het risico, en beschrijft die maatregelen in de verwerkersovereenkomst.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
     why_not:
-      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is in dit contract geen ketenrisico onder de Cyberbeveiligingswet.
-    source: cbw
+      leverancier_beheert_dienst: De leverancier verwerkt je gegevens niet.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+    rationale: Wettelijke beveiligingsplicht, ook voor de verwerker.
+    toetsing: Beschrijving van maatregelen; aantoonbaar via de beveiligingseisen hieronder.
+    marktimpact: laag
+    herkomst: ["3.1"]
+    source: avg
+    article: art. 32
 
-  - id: EEA-PROCESSING
+  - id: AVG-DATALEK
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Datalekken direct melden
+    text: De leverancier meldt een inbreuk in verband met persoonsgegevens zonder onredelijke vertraging aan de opdrachtgever, binnen de termijn uit de verwerkersovereenkomst (bijvoorbeeld 24 uur), met de informatie die nodig is voor een melding aan de Autoriteit Persoonsgegevens.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier verwerkt je gegevens niet.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+    rationale: De opdrachtgever moet zelf binnen 72 uur melden en is daarvoor afhankelijk van de leverancier.
+    toetsing: Meldprocedure en termijn in de verwerkersovereenkomst.
+    marktimpact: laag
+    herkomst: ["3.1"]
+    source: avg
+    article: art. 33 lid 2
+
+  - id: AVG-DPIA-MEDEWERKING
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Medewerking aan de DPIA
+    text: De leverancier levert de informatie die de opdrachtgever nodig heeft voor een gegevensbeschermingseffectbeoordeling (DPIA) en werkt mee aan de maatregelen die daaruit volgen.
+    applies_when: {persoonsgegevens: true, zeer_gevoelig: true}
+    why_not:
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt, dus een DPIA is niet nodig.
+      zeer_gevoelig: Er zijn geen bijzondere of zeer gevoelige gegevens; een DPIA is dan niet standaard verplicht. Controleer dit met je FG.
+    rationale: Bij verwerking van bijzondere of zeer gevoelige gegevens is een DPIA in de regel verplicht.
+    toetsing: Ingevulde DPIA-vragenlijst of informatiepakket van de leverancier.
+    marktimpact: laag
+    herkomst: ["3.1", "3.5"]
+    source: avg
+    article: art. 28 lid 3 sub f, art. 35
+
+  # --- Data Act ---------------------------------------------------------------
+  - id: DA-OVERSTAPPEN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Overstappen zonder belemmeringen
+    text: Het contract regelt overstappen naar een andere aanbieder of naar eigen beheer volgens de Data Act, met een opzegtermijn van ten hoogste twee maanden en een overgangsperiode van ten hoogste dertig dagen, en de leverancier verleent daarbij actief medewerking.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd, dus de overstapregels voor clouddiensten uit de Data Act gelden niet.
+    rationale: Wettelijk verplicht voor clouddiensten, ook voor contracten van vóór 12 september 2025.
+    toetsing: Overstapbepalingen in het contract.
+    marktimpact: laag
+    geldig_vanaf: "2025-09-12"
+    herkomst: ["2.5"]
+    source: data-act
+    article: art. 23-25
+
+  - id: DA-OVERSTAPKOSTEN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Geen overstapkosten
+    text: De leverancier brengt vanaf 12 januari 2027 geen kosten in rekening voor het overstappen, inclusief kosten voor het exporteren van gegevens.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd.
+    rationale: De Data Act schaft overstapkosten af per 12 januari 2027; tot die datum mogen alleen kostprijs-gebaseerde kosten.
+    toetsing: Prijsblad en contract bevatten geen overstap- of exportkosten.
+    marktimpact: laag
+    geldig_vanaf: "2027-01-12"
+    herkomst: ["2.5"]
+    source: data-act
+    article: art. 29
+
+  - id: DA-EXPORT
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Export in een gangbaar machineleesbaar formaat
+    text: De opdrachtgever kan al zijn gegevens en digitale activa op elk moment exporteren in een gestructureerd, gangbaar en machineleesbaar formaat.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd; export regel je dan via de exit-eisen.
+    rationale: Voorwaarde om daadwerkelijk te kunnen overstappen.
+    toetsing: Beschrijving en demonstratie van de exportfunctie.
+    marktimpact: laag
+    geldig_vanaf: "2025-09-12"
+    herkomst: ["2.5", "5.3"]
+    source: data-act
+    article: art. 25-30
+
+  - id: DA-OVERHEIDSTOEGANG
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Bescherming tegen toegang door overheden buiten de EU
+    text: De leverancier neemt redelijke technische, juridische en organisatorische maatregelen om onrechtmatige toegang door overheden buiten de EU tot niet-persoonsgebonden gegevens van de opdrachtgever te voorkomen.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd.
+    rationale: Verplichting voor aanbieders van clouddiensten onder de Data Act.
+    toetsing: Beschrijving van de maatregelen en het beleid bij verzoeken van buitenlandse overheden.
+    marktimpact: laag
+    geldig_vanaf: "2025-09-12"
+    herkomst: ["5.1"]
+    source: data-act
+    article: art. 32
+
+  # --- AI-verordening ---------------------------------------------------------
+  - id: AI-RISICOKLASSE
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Risicoklasse van AI-functies
+    text: De leverancier geeft per AI-functie aan in welke risicoklasse van de AI-verordening die valt, met onderbouwing, en garandeert dat er geen verboden AI-praktijken worden ingezet.
+    applies_when: {ai: true}
+    why_not:
+      ai: De oplossing bevat geen AI.
+    rationale: Zonder risicoklasse weet de opdrachtgever niet welke plichten voor hem gelden.
+    toetsing: Opgave per AI-functie in de inschrijving.
+    marktimpact: laag
+    herkomst: ["2.6"]
+    source: ai-act
+    article: art. 5, 6 en 50
+
+  - id: AI-HOOG-RISICO
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Ondersteuning bij hoog-risico-AI
+    text: Bij AI die als hoog risico is aangemerkt levert de leverancier gebruiksinstructies, logging en de middelen voor menselijk toezicht, en de informatie voor de grondrechteneffectbeoordeling van de opdrachtgever.
+    applies_when: {ai: true, hoge_burgerimpact: true}
+    why_not:
+      ai: De oplossing bevat geen AI.
+      hoge_burgerimpact: Fouten hebben geen grote gevolgen voor burgers; hoog-risico-toepassingen (zoals toegang tot voorzieningen) zijn dan niet aan de orde. Controleer de risicoklasse.
+    rationale: Overheden die hoog-risico-AI inzetten hebben eigen plichten en zijn daarvoor afhankelijk van de aanbieder.
+    toetsing: Gebruiksinstructies en technische documentatie bij de inschrijving.
+    marktimpact: middel
+    herkomst: ["2.6", "4.5"]
+    source: ai-act
+    article: art. 12-14, 26, 27
+
+  - id: AI-TRANSPARANTIE
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Burgers weten dat ze met AI te maken hebben
+    text: Burgers die met een AI-systeem communiceren of door AI gegenereerde inhoud ontvangen, krijgen dat duidelijk te zien.
+    applies_when: {ai: true, burgerportaal: true}
+    why_not:
+      ai: De oplossing bevat geen AI.
+      burgerportaal: Burgers gebruiken de oplossing niet direct.
+    rationale: Transparantieplicht uit de AI-verordening.
+    toetsing: Demonstratie van de melding in de gebruikersinterface.
+    marktimpact: laag
+    geldig_vanaf: "2026-08-02"
+    herkomst: ["2.2", "2.6"]
+    source: ai-act
+    article: art. 50
+
+  # --- Cyber Resilience Act ---------------------------------------------------
+  - id: CRA-KWETSBAARHEDEN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Kwetsbaarheden melden en verhelpen
+    text: De fabrikant van de software meldt actief misbruikte kwetsbaarheden volgens de Cyber Resilience Act, informeert de opdrachtgever en levert kosteloos beveiligingsupdates.
+    applies_when: {soort_inkoop: [licenties, applicatie]}
+    why_not:
+      soort_inkoop: Je koopt een dienst of maatwerk, geen product dat op de markt wordt gebracht; de CRA geldt voor producten.
+    rationale: Meldplicht voor fabrikanten sinds 11 september 2026.
+    toetsing: Beschreven proces voor kwetsbaarhedenbeheer (coordinated vulnerability disclosure).
+    marktimpact: laag
+    geldig_vanaf: "2026-09-11"
+    herkomst: ["2.5"]
+    source: cra
+    article: art. 13-14
+
+  - id: CRA-CONFORMITEIT
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: eis
+    title: CE-markering en ondersteuningsperiode
+    text: Software die vanaf 11 december 2027 wordt geleverd voldoet aan de essentiële eisen van de Cyber Resilience Act, draagt de CE-markering en krijgt beveiligingsupdates gedurende een ondersteuningsperiode van in de regel ten minste vijf jaar.
+    applies_when: {soort_inkoop: [licenties, applicatie]}
+    why_not:
+      soort_inkoop: Je koopt een dienst of maatwerk, geen product dat op de markt wordt gebracht.
+    rationale: Producteisen uit de CRA; relevant voor contracten die doorlopen na december 2027.
+    toetsing: EU-conformiteitsverklaring en opgave van de ondersteuningsperiode.
+    marktimpact: laag
+    geldig_vanaf: "2027-12-11"
+    herkomst: ["2.5", "7.2"]
+    source: cra
+    article: art. 13, bijlage I
+
+  # --- Cbw / Wwke -------------------------------------------------------------
+  - id: CBW-KETENBEVEILIGING
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: eis
+    title: Ketenbeveiliging onder de Cbw
+    text: De leverancier ondersteunt de zorgplicht van de opdrachtgever onder de Cyberbeveiligingswet, onder meer door beveiligingsmaatregelen in de keten aantoonbaar te maken en mee te werken aan audits.
+    applies_when: {leverancier_beheert_dienst: true, onder_cbw: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is in dit contract geen ketenrisico om te beheersen.
+      onder_cbw: Je organisatie valt niet onder de Cbw.
+    rationale: De zorgplicht onder de Cbw (NIS2 art. 21 lid 2 sub d) omvat de beveiliging van de toeleveringsketen.
+    toetsing: Contractbepaling en auditrecht.
+    marktimpact: laag
+    geldig_vanaf: "2026-08-15"
+    herkomst: ["4.3"]
+    source: cbw
+    article: zorgplicht (NIS2 art. 21)
+
+  - id: CBW-INCIDENTMELDING
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Incidenten zo snel melden dat je binnen 24 uur kunt melden
+    text: De leverancier meldt significante beveiligingsincidenten zo snel dat de opdrachtgever binnen 24 uur een vroegtijdige waarschuwing kan doen, en levert de informatie voor de vervolgmeldingen.
+    applies_when: {leverancier_beheert_dienst: true, onder_cbw: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+      onder_cbw: Je organisatie valt niet onder de Cbw.
+    rationale: Meldplicht onder de Cbw (NIS2 art. 23).
+    toetsing: Meldtermijn en contactpunten in het contract.
+    marktimpact: laag
+    geldig_vanaf: "2026-08-15"
+    herkomst: ["4.3"]
+    source: cbw
+    article: meldplicht (NIS2 art. 23)
+
+  - id: WWKE-CONTINUITEIT
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Continuïteit voor kritieke entiteiten
+    text: De leverancier heeft een getest continuïteitsplan voor de dienst en sluit aan op het weerbaarheidsplan van de opdrachtgever.
+    applies_when: {leverancier_beheert_dienst: true, kritieke_entiteit: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+      kritieke_entiteit: Je organisatie is geen aangewezen kritieke entiteit.
+    rationale: Kritieke entiteiten moeten de weerbaarheid van hun essentiële diensten waarborgen.
+    toetsing: Continuïteitsplan en testverslag.
+    marktimpact: middel
+    geldig_vanaf: "2026-08-15"
+    herkomst: ["4.3", "4.6"]
+    source: wwke
+
+  # --- Archiefwet / Woo -------------------------------------------------------
+  - id: ARCHIEF-BEWAREN-VERNIETIGEN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Bewaren, vernietigen en overbrengen
+    text: De oplossing ondersteunt de bewaartermijnen uit de selectielijst van de opdrachtgever, vernietigt gegevens aantoonbaar na afloop van de termijn en levert blijvend te bewaren gegevens compleet en leesbaar aan voor overbrenging.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De gegevens staan in je eigen omgeving; je regelt bewaren en vernietigen zelf.
+    rationale: Alle overheidsinformatie valt onder de Archiefwet, ook als die bij een leverancier staat.
+    toetsing: Beschrijving van bewaar- en vernietigingsfunctionaliteit; vernietigingsverklaring.
+    marktimpact: laag
+    herkomst: ["3.6"]
+    source: archiefwet
+
+  - id: WOO-VINDBAAR
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Informatie vindbaar voor Woo-verzoeken
+    text: De opdrachtgever kan informatie in de oplossing zelf doorzoeken en exporteren, zodat hij binnen de wettelijke termijn op een Woo-verzoek kan beslissen.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De gegevens staan in je eigen omgeving.
+    rationale: Informatie bij een leverancier blijft onder de Woo vallen.
+    toetsing: Demonstratie zoek- en exportfunctie.
+    marktimpact: laag
+    herkomst: ["3.7"]
+    source: woo
+
+  # --- Wet digitale overheid / Interoperable Europe Act -----------------------
+  - id: WDO-TOEGANKELIJKHEID
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    type: eis
+    title: Digitaal toegankelijk
+    text: Websites en apps voor burgers voldoen aan EN 301 549 (WCAG 2.1 niveau AA); de leverancier levert de gegevens voor een toegankelijkheidsverklaring.
+    applies_when: {burgerportaal: true}
+    why_not:
+      burgerportaal: Burgers gebruiken de oplossing niet direct.
+    rationale: Verplicht via het Besluit digitale toegankelijkheid overheid.
+    toetsing: Toegankelijkheidsonderzoek door een onafhankelijke partij.
+    marktimpact: laag
+    herkomst: ["2.2"]
+    source: wdo
+    article: Besluit digitale toegankelijkheid overheid
+
+  - id: WDO-HTTPS
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Beveiligde verbinding (HTTPS en HSTS)
+    text: Alle websites en webdiensten van de oplossing gebruiken HTTPS met HSTS.
+    applies_when: {burgerportaal: true}
+    why_not:
+      burgerportaal: Er is geen website voor burgers.
+    rationale: Wettelijk verplichte standaard voor overheidswebsites.
+    toetsing: Controle met internet.nl.
+    marktimpact: laag
+    herkomst: ["2.2"]
+    source: wdo
+
+  - id: IEA-INTEROPERABILITEIT
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Medewerking aan de interoperabiliteitsbeoordeling
+    text: De leverancier levert de informatie die de opdrachtgever nodig heeft voor de interoperabiliteitsbeoordeling uit de Interoperable Europe Act.
+    applies_when: {grensoverschrijdend: true}
+    why_not:
+      grensoverschrijdend: Er worden geen gegevens uitgewisseld met overheden in andere lidstaten.
+    rationale: Verplichte beoordeling voor nieuwe of vernieuwde grensoverschrijdende digitale overheidsdiensten.
+    toetsing: Informatiepakket over interfaces en gebruikte standaarden.
+    marktimpact: laag
+    herkomst: ["2.4"]
+    source: interoperable-europe-act
+    article: art. 3
+
+  # --- Sectorwetten -----------------------------------------------------------
+  - id: SECTOR-WETTELIJKE-TERMIJNEN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Wettelijke termijnen en plichten gehaald
+    text: De servicevoorwaarden zijn zo ingericht dat de opdrachtgever de termijnen en plichten uit de sectorwet haalt, zoals het tijdig bijwerken van en leveren aan een landelijke voorziening en het verwerken van terugmeldingen.
+    applies_when: {wettelijke_taak: true}
+    why_not:
+      wettelijke_taak: De oplossing ondersteunt geen wettelijke taak met vaste termijnen.
+    rationale: Een storing mag er niet toe leiden dat de organisatie haar wettelijke taak niet uitvoert.
+    toetsing: SLA met hersteltijden afgestemd op de wettelijke termijnen.
+    marktimpact: laag
+    herkomst: ["1.5", "4.4"]
+    source: sectorwet
+
+  - id: ZORG-NEN7510
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Informatiebeveiliging volgens NEN 7510
+    text: De leverancier voldoet aantoonbaar aan NEN 7510 voor de verwerking van medische gegevens.
+    applies_when: {zorg: true, leverancier_beheert_dienst: true}
+    why_not:
+      zorg: Er worden geen medische gegevens van een zorgaanbieder verwerkt.
+      leverancier_beheert_dienst: De leverancier verwerkt de gegevens niet; je past NEN 7510 zelf toe.
+    rationale: NEN 7510 is wettelijk verplicht voor zorgaanbieders die gegevens elektronisch verwerken.
+    toetsing: NEN 7510-certificaat met passende scope.
+    marktimpact: middel
+    herkomst: ["3.1"]
+    source: nen-7510
+
+  - id: ZORG-BEWAARTERMIJN
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Bewaartermijn medisch dossier
+    text: De oplossing bewaart medische dossiers ten minste twintig jaar, of langer als dat nodig is, en ondersteunt inzage, correctie en vernietiging op verzoek van de patiënt.
+    applies_when: {zorg: true}
+    why_not:
+      zorg: Er worden geen medische dossiers verwerkt.
+    rationale: Bewaarplicht en patiëntrechten uit de WGBO.
+    toetsing: Beschrijving van bewaar- en vernietigingsfunctionaliteit.
+    marktimpact: laag
+    herkomst: ["3.6"]
+    source: wgbo
+    article: art. 7:454-7:456 BW
+
+  # --- FSR (aanbestedingsrecht dat een eis aan inschrijvers oplevert) ----------
+  - id: FSR-MELDING
+    laag: wet
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-1]
+    type: eis
+    title: Melding buitenlandse subsidies
+    text: De inschrijver doet de melding of verklaring over buitenlandse financiële bijdragen die de Verordening buitenlandse subsidies voorschrijft.
+    applies_when: {raming_boven_fsr: true}
+    why_not:
+      raming_boven_fsr: De opdracht blijft onder de FSR-drempel van 250 miljoen euro.
+    rationale: Verplicht voor aanbestedingen vanaf 250 miljoen euro.
+    toetsing: Melding of verklaring bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["7.2"]
+    source: fsr
+
+  # ===========================================================================
+  # LAAG 3 - CONTRACTVOORWAARDEN: verwijzen in plaats van herhalen
+  # ===========================================================================
+
+  - id: CON-GIBIT
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    type: eis
+    title: GIBIT van toepassing
+    text: Op de overeenkomst is de GIBIT van toepassing; afwijkingen zijn alleen mogelijk als de opdrachtgever die uitdrukkelijk accepteert.
+    applies_when: {organisatie: gemeente}
+    why_not:
+      organisatie: Je bent geen gemeente; gebruik de inkoopvoorwaarden van je eigen bestuurslaag.
+    rationale: Wat al in GIBIT staat (zoals aansprakelijkheid, IE en exit) hoeft niet als aparte eis terug te komen.
+    toetsing: Verwijzing in de aanbestedingsstukken.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: gibit
+
+  - id: CON-ARBIT
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    type: eis
+    title: ARBIT van toepassing
+    text: Op de overeenkomst is de ARBIT-2022 van toepassing; afwijkingen zijn alleen mogelijk als de opdrachtgever die uitdrukkelijk accepteert.
+    applies_when: {organisatie: rijk}
+    why_not:
+      organisatie: Je bent geen rijksorganisatie.
+    rationale: Standaard IT-voorwaarden van het Rijk; voorkomt dat bekende afspraken als losse eisen terugkomen.
+    toetsing: Verwijzing in de aanbestedingsstukken.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: arbit
+
+  - id: CON-NL-RECHT
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Nederlands recht en Nederlandse rechter
+    text: Op de overeenkomst is Nederlands recht van toepassing en geschillen worden voorgelegd aan de Nederlandse rechter.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: Bij alleen licenties volgt dit uit de algemene inkoopvoorwaarden; een aparte eis is niet nodig.
+    rationale: Basis van juridische soevereiniteit (SEAL-1).
+    toetsing: Contractbepaling.
+    marktimpact: laag
+    gedekt_door: GIBIT / ARBIT (artikel nog invullen)
+    herkomst: ["5.1"]
+    source: ecsf
+    article: SOV-2
+
+  - id: EXIT-PLAN
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Exitplan vanaf de start
+    text: De leverancier levert binnen drie maanden na de start een exitplan met termijnen, rollen en op te leveren gegevens, en actualiseert dat jaarlijks.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst om uit te stappen.
+    rationale: Zonder exitplan is overstappen of terughalen in de praktijk onuitvoerbaar.
+    toetsing: Goedgekeurd exitplan; jaarlijkse actualisatie.
+    marktimpact: laag
+    gedekt_door: GIBIT (exitbepalingen, artikel nog invullen)
+    herkomst: ["5.3"]
+    source: handreiking-exit
+
+  - id: EXIT-GEGEVENS-TERUG
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Gegevens, configuratie en documentatie terug
+    text: Bij het einde van het contract levert de leverancier alle gegevens, configuratie en documentatie binnen de afgesproken termijn op in een open, gedocumenteerd formaat en vernietigt hij daarna aantoonbaar alle kopieën.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier heeft geen gegevens van jou, dus er valt niets terug te geven.
+    rationale: Exitvermogen. De opdrachtgever moet zonder de leverancier verder kunnen.
+    toetsing: Exitplan en vernietigingsverklaring.
+    marktimpact: laag
+    gedekt_door: GIBIT (exitbepalingen, artikel nog invullen)
+    herkomst: ["5.3"]
+    source: handreiking-exit
+
+  - id: EXIT-GEZAMENLIJK
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Exit per deelnemende organisatie
+    text: Het exitplan beschrijft voor elke organisatie die de dienst gebruikt hoe en in welke volgorde zij haar eigen gegevens terugkrijgt, ook als één deelnemer eerder uitstapt.
+    applies_when: {leverancier_beheert_dienst: true, gedeeld_gebruik: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+      gedeeld_gebruik: Alleen je organisatie gebruikt de dienst; het gewone exitplan volstaat.
+    rationale: Bij gedeeld gebruik kan één organisatie niet vertrekken zonder de anderen te raken.
+    toetsing: Exitplan met paragraaf per deelnemer.
+    marktimpact: laag
+    herkomst: ["2.7", "5.3"]
+    source: handreiking-exit
+
+  - id: EXIT-MIGRATIE-START
+    laag: contractvoorwaarden
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Gegevens uit het oude systeem overnemen
+    text: De leverancier neemt de gegevens uit het huidige systeem volledig en controleerbaar over, met een migratieplan, een proefmigratie en een controle op volledigheid en leesbaarheid.
+    applies_when: {vervanging: true}
+    why_not:
+      vervanging: Er is geen bestaand systeem waarvan gegevens over moeten.
+    rationale: Volledige en leesbare overdracht is ook een Archiefwet-plicht.
+    toetsing: Migratieplan en verslag van de proefmigratie.
+    marktimpact: laag
+    herkomst: ["1.1"]
+    source: handreikingen-ict-sourcing
+
+  - id: EXIT-TEST
+    laag: contractvoorwaarden
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Exit periodiek beproeven
+    text: De leverancier test de exit ten minste eens per twee jaar samen met de opdrachtgever, door een volledige export terug te zetten in een andere omgeving.
+    applies_when: {leverancier_beheert_dienst: true, langlopend: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+      langlopend: Het contract is kort genoeg om exit bij de verlenging te beoordelen; een periodieke test is niet proportioneel.
+    rationale: Bij lange contracten en een hoog niveau moet exit aantoonbaar werken, niet alleen op papier.
+    toetsing: Testverslag.
+    marktimpact: middel
+    herkomst: ["5.3", "7.2"]
+    source: handreiking-exit
+
+  # ===========================================================================
+  # LAAG 4 - NORMEN EN KADERS, gewogen naar SEAL-niveau per doel
+  # ===========================================================================
+
+  # --- SOV-1 Strategisch ------------------------------------------------------
+  - id: STR-SOEVEREINITEITSSCORE
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-1]
+    type: gunningscriterium
+    title: Punten boven het SEAL-minimum
+    text: Inschrijvingen die het minimale SEAL-niveau per doel halen, krijgen punten naarmate zij daar per doel verder boven uitkomen.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienstsoevereiniteit om te scoren.
+    rationale: Het Cloud Sovereignty Framework gebruikt het minimum als eis en de score erboven als gunningscriterium.
+    toetsing: Onderbouwde zelfbeoordeling per doel, getoetst op bewijs.
+    marktimpact: laag
+    herkomst: ["5.5", "5.6"]
+    source: ecsf
+
+  - id: STR-AUTONOMIE-ROADMAP
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-1]
+    type: gunningscriterium
+    title: Roadmap digitale autonomie
+    text: Inschrijvingen worden beoordeeld op een concrete roadmap voor het verminderen van afhankelijkheden van partijen buiten de EU gedurende de looptijd.
+    applies_when: {langlopend: true}
+    why_not:
+      langlopend: Bij een kort contract is een roadmap voor de looptijd niet zinvol.
+    rationale: Bij lange contracten verandert het landschap; de opdrachtgever wil weten waar de leverancier naartoe gaat.
+    toetsing: Roadmap in de inschrijving, opgenomen in contractmanagement.
+    marktimpact: laag
+    herkomst: ["7.2"]
+    source: ecsf
+
+  - id: STR-EU-ZEGGENSCHAP
+    laag: normen
+    levels: [SEAL-4]
+    sov: [SOV-1, SOV-2]
+    type: eis
+    title: Dienstverlener onder EU-zeggenschap
+    text: De dienstverlener en zijn moedermaatschappijen staan niet onder zeggenschap van een partij buiten de EU.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: SEAL-4 vraagt volledige EU-controle over technologie en beheer.
+    toetsing: Overzicht van eigendomsstructuur en zeggenschap.
+    marktimpact: hoog
+    herkomst: ["5.1", "5.5"]
+    source: ecsf
+
+  # --- SOV-2 Juridisch --------------------------------------------------------
+  - id: JUR-EXTRATERRITORIAAL
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Blootstelling aan recht buiten de EU inzichtelijk
+    text: De leverancier maakt voor zichzelf en zijn keten inzichtelijk aan welke wetgeving buiten de EU de dienst of de gegevens blootstaan, en welke maatregelen dat risico beperken.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je en kan niet bij je gegevens.
+    rationale: Nodig voor de jurisdictietoets; zonder dit inzicht kan het SEAL-niveau niet beoordeeld worden.
+    toetsing: Juridische analyse van de leverancier, getoetst door de opdrachtgever.
+    marktimpact: laag
+    herkomst: ["5.1"]
+    source: ecsf
+
+  - id: JUR-OVERHEIDSVERZOEKEN
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Verzoeken van buitenlandse overheden melden en aanvechten
+    text: De leverancier meldt verzoeken van overheden buiten de EU om gegevens van de opdrachtgever, voor zover dat wettelijk mag, vecht onrechtmatige verzoeken aan en publiceert een transparantierapport.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Op SEAL-3 mag er hooguit marginale controle van buiten de EU zijn.
+    toetsing: Beleid en transparantierapport.
+    marktimpact: middel
+    herkomst: ["5.1"]
+    source: ecsf
+
+  # --- SOV-3 Data en AI -------------------------------------------------------
+  - id: DATA-EER
+    laag: normen
     levels: [SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-3]
     type: eis
     title: Persoonsgegevens blijven in de EER
-    text: Persoonsgegevens worden uitsluitend binnen de Europese Economische Ruimte opgeslagen en verwerkt.
-    applies_when:
-      leverancier_beheert_dienst: true
-      persoonsgegevens: true
+    text: Persoonsgegevens worden alleen binnen de EER opgeslagen en verwerkt, ook bij beheer, support en back-ups.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
     why_not:
-      leverancier_beheert_dienst: De leverancier slaat geen gegevens van je op en verwerkt ze niet.
+      leverancier_beheert_dienst: De leverancier slaat je gegevens niet op.
       persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
-    source: avg
-    article: hfst. V
+    rationale: Gaat verder dan de AVG-ondergrens; past bij SEAL-2 (EU-recht afdwingbaar).
+    toetsing: Opgave van alle verwerkingslocaties.
+    marktimpact: laag
+    herkomst: ["3.1", "3.8"]
+    source: vng-bestek-cloud
 
-  - id: EXIT-DATA
-    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
-    sov: [SOV-4]
-    type: eis
-    title: Gegevens terug bij exit
-    text: Aan het einde van het contract levert de leverancier alle gegevens binnen een afgesproken termijn terug in een open, gedocumenteerd formaat, en verwijdert ze daarna.
-    applies_when:
-      leverancier_beheert_dienst: true
-    why_not:
-      leverancier_beheert_dienst: De leverancier bewaart geen gegevens van je, dus er valt bij exit niets terug te geven.
-    source: handreiking-exit
-
-  - id: EXIT-JOINT
-    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
-    sov: [SOV-4]
-    type: eis
-    title: Exitplan voor elke deelnemer
-    text: Het exitplan dekt elke organisatie die de dienst gebruikt, inclusief hoe en in welke volgorde elke organisatie haar eigen gegevens terugkrijgt.
-    applies_when:
-      leverancier_beheert_dienst: true
-      gedeeld_gebruik: true
-    why_not:
-      leverancier_beheert_dienst: De leverancier bewaart geen gegevens van je, dus er valt bij exit niets terug te geven.
-      gedeeld_gebruik: Alleen jouw organisatie gebruikt de dienst, dus de standaard exitclausule volstaat.
-    source: gibit
-
-  - id: CUSTOMER-KEYS
+  - id: DATA-ALLES-IN-EU
+    laag: normen
     levels: [SEAL-3, SEAL-4]
     sov: [SOV-3]
     type: eis
-    title: Sleutelbeheer bij de opdrachtgever
-    text: De sleutels waarmee de gegevens worden versleuteld, beheert de opdrachtgever, niet de leverancier.
-    applies_when:
-      leverancier_beheert_dienst: true
-      hooggerubriceerd: true
+    title: Alle gegevens in de EU, ook metadata en logs
+    text: Alle gegevens van de opdrachtgever, inclusief metadata, logbestanden en back-ups, worden alleen binnen de EU opgeslagen en verwerkt.
+    applies_when: {leverancier_beheert_dienst: true, cloud: true}
     why_not:
-      leverancier_beheert_dienst: De leverancier slaat geen gegevens van je op.
-      hooggerubriceerd: Geen bijzondere of zeer gevoelige gegevens, dus de standaardversleuteling van de leverancier is proportioneel.
+      leverancier_beheert_dienst: De leverancier slaat je gegevens niet op.
+      cloud: De dienst draait niet bij de leverancier.
+    rationale: Op SEAL-3 telt ook wat over het gebruik zegt, niet alleen de inhoud.
+    toetsing: Opgave van locaties per gegevenssoort.
+    marktimpact: middel
+    herkomst: ["3.8"]
     source: ecsf
 
-  - id: EU-OPERATIONS
+  - id: DATA-VERSLEUTELING
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3, SOV-7]
+    type: eis
+    title: Versleuteling onderweg en in opslag
+    text: Gegevens worden versleuteld tijdens transport en in opslag, met actuele algoritmen volgens de richtlijnen van het NCSC.
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier slaat je gegevens niet op.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt; versleuteling valt dan onder de algemene BIO2-eis.
+    rationale: Basismaatregel uit BIO2 voor persoonsgegevens.
+    toetsing: Beschrijving cryptografie; pentestrapport.
+    marktimpact: laag
+    herkomst: ["3.1"]
+    source: bio2
+    article: ISO 27002:2022 8.24
+
+  - id: DATA-EIGEN-SLEUTELS
+    laag: normen
     levels: [SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Sleutels onder beheer van de opdrachtgever
+    text: De sleutels waarmee de gegevens worden versleuteld staan onder beheer van de opdrachtgever of van een door hem gekozen EU-partij, niet van de leverancier.
+    applies_when: {leverancier_beheert_dienst: true, zeer_gevoelig: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier slaat je gegevens niet op.
+      zeer_gevoelig: Er zijn geen zeer gevoelige gegevens; de standaardversleuteling van de leverancier is proportioneel.
+    rationale: Bij zeer gevoelige gegevens op SEAL-3 mag de leverancier de gegevens niet zelf kunnen ontsleutelen.
+    toetsing: Beschrijving sleutelbeheer (BYOK/HYOK) en demonstratie.
+    marktimpact: middel
+    herkomst: ["3.1", "3.4", "5.4"]
+    source: ecsf
+
+  - id: DATA-OFFLINE-APPARATEN
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3, SOV-7]
+    type: eis
+    title: Veilig offline werken
+    text: Gegevens die offline op een apparaat staan zijn versleuteld, worden na synchronisatie verwijderd en zijn op afstand te wissen bij verlies.
+    applies_when: {offline_gebruik: true, persoonsgegevens: true}
+    why_not:
+      offline_gebruik: De oplossing hoeft niet offline te werken.
+      persoonsgegevens: Er staan geen persoonsgegevens op de apparaten.
+    rationale: Offline gegevens op mobiele apparaten zijn een extra lekrisico.
+    toetsing: Beschrijving en demonstratie.
+    marktimpact: laag
+    herkomst: ["2.3", "3.1"]
+    source: bio2
+    article: ISO 27002:2022 8.1
+
+  - id: AI-GEEN-TRAINING
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Geen AI-training op je gegevens
+    text: Gegevens van de opdrachtgever worden niet gebruikt om AI-modellen te trainen of te verbeteren, niet door de leverancier en niet door derden.
+    applies_when: {ai: true}
+    why_not:
+      ai: De oplossing bevat geen AI.
+    rationale: Voorkomt dat gegevens buiten het doel van de opdracht worden gebruikt.
+    toetsing: Contractbepaling en beschrijving van het datagebruik.
+    marktimpact: laag
+    herkomst: ["2.6"]
+    source: ecsf
+
+  # --- SOV-4 Operationeel -----------------------------------------------------
+  - id: OPS-BESCHIKBAARHEID
+    laag: classificatie
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-4]
     type: eis
-    title: Beheer vanuit de EU
-    text: Beheer, onderhoud en ondersteuning van de dienst worden vanuit de EU uitgevoerd.
-    applies_when:
-      leverancier_beheert_dienst: true
+    title: Beschikbaarheid en hersteltijd volgens de classificatie
+    text: De SLA legt beschikbaarheid, maximale hersteltijd (RTO) en maximaal gegevensverlies (RPO) vast die passen bij de beschikbaarheidsclassificatie uit de toets (behoeftestelling 4.2).
+    applies_when: {leverancier_beheert_dienst: true, beschikbaarheid_hoog: true}
     why_not:
       leverancier_beheert_dienst: De leverancier beheert niets voor je.
-    source: ecsf
+      beschikbaarheid_hoog: De beschikbaarheid is niet hoog geclassificeerd; de standaard-SLA van de leverancier volstaat.
+    rationale: Vertaalt de B-score uit de classificatietoets naar contractafspraken.
+    toetsing: SLA met RTO en RPO; rapportage per maand.
+    marktimpact: laag
+    herkomst: ["4.1", "4.2", "toets B"]
+    source: bio2
+    article: ISO 27002:2022 5.30
 
-  - id: REPATRIATION
+  - id: OPS-BACKUP
+    laag: normen
     levels: [SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-4]
     type: eis
-    title: Terugverhuizen uit de publieke cloud
-    text: De leverancier kan applicaties binnen een afgesproken termijn en tegen afgesproken kosten terugverhuizen uit een publieke cloud naar de eigen hostingomgeving.
-    applies_when:
-      soort_inkoop: hosting
+    title: Geteste back-ups
+    text: De leverancier maakt back-ups volgens de afgesproken RPO, test het terugzetten ten minste jaarlijks en bewaart de back-ups binnen de EU.
+    applies_when: {leverancier_beheert_dienst: true}
     why_not:
-      soort_inkoop: Je koopt geen hosting, dus verhuizen tussen hostingomgevingen hoort niet bij dit contract.
+      leverancier_beheert_dienst: De leverancier beheert niets voor je; back-ups regel je zelf.
+    rationale: Zonder geteste back-up is er geen herstel.
+    toetsing: Verslag van de hersteltest.
+    marktimpact: laag
+    herkomst: ["4.2"]
+    source: bio2
+    article: ISO 27002:2022 8.13
+
+  - id: OPS-EU-BEHEER
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Beheer en support vanuit de EU
+    text: Beheer, onderhoud en support van de dienst worden uitgevoerd vanuit de EU, door personeel dat onder EU-recht werkt.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Op SEAL-3 moet de dienst ook bij geopolitieke spanning doordraaien zonder ingrijpen van buiten de EU.
+    toetsing: Opgave van beheerlocaties en supportorganisatie.
+    marktimpact: middel
+    herkomst: ["5.4"]
+    source: ecsf
+
+  - id: OPS-CONTINUITEIT-FAILLISSEMENT
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Doorstart bij faillissement
+    text: Er is een regeling (zoals escrow of overdracht van broncode en beheerdocumentatie) waarmee de opdrachtgever de oplossing kan blijven gebruiken als de leverancier failliet gaat of stopt.
+    applies_when: {soort_inkoop: [saas, applicatie, maatwerk]}
+    why_not:
+      soort_inkoop: Bij licenties of hosting is een doorstartregeling voor software niet aan de orde; voor hosting gelden de exit-eisen.
+    rationale: Op SEAL-3 mag het voortbestaan van één leverancier geen single point of failure zijn.
+    toetsing: Escrowovereenkomst of overdrachtsregeling.
+    marktimpact: laag
+    herkomst: ["4.6"]
     source: handreikingen-ict-sourcing
 
-  - id: NO-AI-TRAINING
+  - id: OPS-REPATRIATIE
+    laag: normen
     levels: [SEAL-2, SEAL-3, SEAL-4]
-    sov: [SOV-3]
+    sov: [SOV-4]
     type: eis
-    title: Geen AI-training op jouw gegevens
-    text: Gegevens van de opdrachtgever worden niet gebruikt om AI-modellen te trainen of te verbeteren, niet door de leverancier en niet door derden.
-    applies_when:
-      ai: true
+    title: Workloads terug van een hyperscaler
+    text: De leverancier kan applicaties binnen een afgesproken termijn en tegen afgesproken kosten verplaatsen van een publieke cloud naar een hostingomgeving onder EU-zeggenschap.
+    applies_when: {soort_inkoop: hosting}
     why_not:
-      ai: De dienst bevat geen AI.
-    source: avg
-    article: art. 5 lid 1 sub b
+      soort_inkoop: Je koopt geen hosting, dus het verplaatsen van workloads tussen hostingomgevingen hoort niet bij deze opdracht.
+    rationale: Houdt de keuze open om afhankelijkheid van één cloudplatform af te bouwen.
+    toetsing: Beschreven werkwijze, termijnen en tarieven.
+    marktimpact: middel
+    herkomst: ["2.5", "5.2"]
+    source: handreikingen-ict-sourcing
 
-  - id: OPEN-STANDARDS
+  - id: OPS-OVERDRAAGBAAR-BEHEER
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: gunningscriterium
+    title: Beheer overdraagbaar aan een andere partij
+    text: Inschrijvingen worden beoordeeld op de mate waarin beheer is gedocumenteerd (runbooks, configuratie als code) zodat een andere partij of de opdrachtgever het kan overnemen.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Kennis die alleen bij de leverancier zit, is een verborgen afhankelijkheid.
+    toetsing: Voorbeeld van beheerdocumentatie bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["5.2", "7.7"]
+    source: handreiking-exit
+
+  # --- SOV-5 Toeleveringsketen ------------------------------------------------
+  - id: KETEN-OVERZICHT
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: eis
+    title: Overzicht van de hele keten
+    text: De leverancier geeft een volledig overzicht van onderaannemers en onderliggende platforms (zoals hosting en cloudplatform), met vestigingsland en jurisdictie, en meldt wijzigingen vooraf.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Soevereiniteit is zo sterk als de zwakste schakel in de keten.
+    toetsing: Ketenoverzicht bij inschrijving en bij elke wijziging.
+    marktimpact: laag
+    herkomst: ["5.1", "5.2"]
+    source: bio2
+    article: ISO 27002:2022 5.21
+
+  - id: KETEN-RESELLER
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: eis
+    title: Reseller legt de afspraken van de maker door
+    text: De reseller zorgt dat de toezeggingen van de softwaremaker over ondersteuning, beveiligingsupdates, gegevensgebruik en licentievoorwaarden één-op-één gelden voor de opdrachtgever, en levert de voorwaarden van de maker mee.
+    applies_when: {tussenpersoon: true}
+    why_not:
+      tussenpersoon: Je contracteert rechtstreeks met de maker of beheerder.
+    rationale: Een reseller draait de software niet; de eisen moeten bij de maker terechtkomen.
+    toetsing: Voorwaarden van de maker als bijlage bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["2.5"]
+    source: gibit
+
+  - id: KETEN-SBOM
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-5]
+    type: gunningscriterium
+    title: Softwarestuklijst (SBOM)
+    text: Inschrijvingen worden beoordeeld op het leveren van een actuele softwarestuklijst (SBOM) van de geleverde software.
+    applies_when: {soort_inkoop: [licenties, applicatie, maatwerk]}
+    why_not:
+      soort_inkoop: Je koopt een dienst en geen software; de stuklijst is dan aan de leverancier.
+    rationale: Maakt afhankelijkheden en kwetsbare componenten zichtbaar.
+    toetsing: SBOM in een gangbaar formaat (SPDX of CycloneDX).
+    marktimpact: laag
+    herkomst: ["2.5"]
+    source: cra
+    article: bijlage I deel II
+
+  # --- SOV-6 Technologie ------------------------------------------------------
+  - id: TECH-OPEN-STANDAARDEN
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Open standaarden van de pas-toe-of-leg-uitlijst
+    text: Voor gegevensuitwisseling gebruikt de oplossing de relevante open standaarden van de pas-toe-of-leg-uitlijst van het Forum Standaardisatie.
+    applies_when: {koppelingen: true}
+    why_not:
+      koppelingen: De oplossing wisselt geen gegevens uit met andere systemen.
+    rationale: Overheidsbeleid (pas toe of leg uit); vergemakkelijkt koppelen en overstappen.
+    toetsing: Opgave van gebruikte standaarden per koppeling.
+    marktimpact: laag
+    herkomst: ["2.4"]
+    source: forum-standaardisatie
+
+  - id: TECH-API
+    laag: normen
     levels: [SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-6]
-    type: gunningscriterium
-    title: Open standaarden voor koppelingen en export
-    text: Inschrijvingen worden beoordeeld op de mate waarin de dienst open standaarden gebruikt voor koppelingen en data-export.
-    applies_when:
-      soort_inkoop: [saas, applicatie, hosting]
+    type: eis
+    title: Gedocumenteerde open API's
+    text: Alle functies en gegevens zijn bereikbaar via gedocumenteerde API's volgens de NL API Design Rules, zonder extra licentie.
+    applies_when: {koppelingen: true}
     why_not:
-      soort_inkoop: Je koopt alleen licenties, geen koppelingen of gegevensuitwisseling.
-    source: nora
+      koppelingen: De oplossing wisselt geen gegevens uit met andere systemen.
+    rationale: Eigen, gesloten koppelvlakken maken exit duur.
+    toetsing: OpenAPI-specificatie bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["2.4", "5.2"]
+    source: forum-standaardisatie
 
-  - id: OPEN-FILE-FORMATS
-    levels: [SEAL-2, SEAL-3, SEAL-4]
+  - id: TECH-OPEN-BESTANDSFORMATEN
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-6]
     type: eis
     title: Bestanden leesbaar zonder licentie
-    text: Bestanden die met de software zijn gemaakt, zijn te openen en te exporteren in een open formaat, ook zonder geldige licentie.
-    applies_when:
-      soort_inkoop: licenties
+    text: Bestanden die met de software worden gemaakt, zijn op te slaan en te openen in een open formaat (zoals ODF of PDF/A), ook zonder geldige licentie.
+    applies_when: {soort_inkoop: licenties}
     why_not:
-      soort_inkoop: Alleen relevant als je licenties koopt; bij een dienst regelen de exit-eisen de export van gegevens.
+      soort_inkoop: Alleen relevant bij licenties; bij een dienst regelen de exit-eisen de export.
+    rationale: Voorkomt dat documenten onleesbaar worden als de licentie stopt.
+    toetsing: Demonstratie opslaan en openen in open formaat.
+    marktimpact: laag
+    herkomst: ["2.5"]
+    source: forum-standaardisatie
+
+  - id: TECH-OPEN-SOURCE
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: gunningscriterium
+    title: Open source en herbruikbaarheid
+    text: Inschrijvingen worden beoordeeld op de mate waarin de oplossing open source is en herbruikbaar voor andere overheden (bijvoorbeeld volgens Common Ground).
+    applies_when: {soort_inkoop: [saas, applicatie, maatwerk]}
+    why_not:
+      soort_inkoop: Bij licenties of hosting is de broncode van de oplossing geen onderdeel van de opdracht.
+    rationale: Open source verkleint afhankelijkheid van één leverancier.
+    toetsing: Licentie-overzicht en openbare repository.
+    marktimpact: laag
+    herkomst: ["2.7"]
+    source: ecsf
+
+  - id: TECH-MAATWERK-RECHTEN
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Rechten op maatwerk
+    text: De opdrachtgever krijgt de intellectuele-eigendomsrechten op het maatwerk, of het wordt geleverd onder een open-sourcelicentie, inclusief broncode en documentatie.
+    applies_when: {soort_inkoop: maatwerk}
+    why_not:
+      soort_inkoop: Je koopt geen maatwerk.
+    rationale: Zonder rechten op maatwerk blijft de opdrachtgever afhankelijk van de bouwer.
+    toetsing: Contractbepaling; oplevering broncode.
+    marktimpact: laag
+    gedekt_door: GIBIT (intellectueel eigendom, artikel nog invullen)
+    herkomst: ["2.5"]
+    source: gibit
+
+  # --- SOV-7 Beveiliging ------------------------------------------------------
+  - id: SEC-BIO2
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Voldoet aan BIO2
+    text: De leverancier voldoet aantoonbaar aan de maatregelen uit de BIO2 die op de dienst van toepassing zijn.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je; je past de BIO2 zelf toe.
+    rationale: Basisnorm voor alle overheidslagen, waar de Cbw op aansluit.
+    toetsing: Verklaring van toepasselijkheid en assurance-rapport.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: bio2
+
+  - id: SEC-CERTIFICERING
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Onafhankelijk getoetst
+    text: De leverancier heeft een geldig ISO 27001-certificaat of een assurance-rapport (zoals ISAE 3402 type II) waarvan de scope de geleverde dienst dekt.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Voorkomt dat de opdrachtgever op zelfverklaringen moet vertrouwen.
+    toetsing: Certificaat of rapport, met scope.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: bio2
+    article: ISO 27002:2022 5.22
+
+  - id: SEC-IAM
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Inloggen via de identiteitsvoorziening van de opdrachtgever
+    text: Medewerkers loggen in via de identiteitsvoorziening van de opdrachtgever (single sign-on met SAML of OpenID Connect), met meerfactorauthenticatie.
+    applies_when: {soort_inkoop: [saas, applicatie, maatwerk]}
+    why_not:
+      soort_inkoop: Bij licenties of hosting is er geen eigen applicatie-login om aan te sluiten.
+    rationale: Aansluitverplichting die het hele landschap raakt; de opdrachtgever houdt zelf grip op identiteiten.
+    toetsing: Demonstratie SSO en MFA.
+    marktimpact: laag
+    herkomst: ["5.4"]
+    source: bio2
+    article: ISO 27002:2022 5.16-5.17
+
+  - id: SEC-PAM
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Beheertoegang beperkt en gelogd
+    text: Beheeraccounts van de leverancier zijn persoonsgebonden, alleen bruikbaar met meerfactorauthenticatie, en elk gebruik wordt gelogd en is inzichtelijk voor de opdrachtgever.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier heeft geen beheertoegang.
+    rationale: Aansluitverplichting; beheertoegang is het grootste risico op misbruik.
+    toetsing: Beschrijving en voorbeeldrapportage.
+    marktimpact: laag
+    herkomst: ["5.4"]
+    source: bio2
+    article: ISO 27002:2022 8.2
+
+  - id: SEC-LOGGING
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Logging beschikbaar voor de opdrachtgever
+    text: Beveiligingsrelevante logging wordt bewaard volgens de afgesproken termijn en is door de opdrachtgever op te halen of door te sturen naar zijn eigen SIEM.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je; logging regel je zelf.
+    rationale: Aansluitverplichting; nodig voor detectie en voor de meldplichten.
+    toetsing: Beschrijving logbronnen en koppeling.
+    marktimpact: laag
+    herkomst: ["5.4"]
+    source: bio2
+    article: ISO 27002:2022 8.15
+
+  - id: SEC-AUDITTRAIL
+    laag: classificatie
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Onweerlegbare audittrail
+    text: Elke wijziging in de gegevens wordt vastgelegd met wie, wat en wanneer, in een audittrail die niet achteraf te wijzigen is.
+    applies_when: {integriteit_hoog: true}
+    why_not:
+      integriteit_hoog: De integriteit is niet hoog geclassificeerd; de standaardlogging volstaat.
+    rationale: Vertaalt de I-score uit de classificatietoets naar een controleerbare maatregel.
+    toetsing: Demonstratie van de audittrail.
+    marktimpact: laag
+    herkomst: ["toets I"]
+    source: bio2
+    article: ISO 27002:2022 8.15
+
+  - id: SEC-PENTEST
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Jaarlijkse penetratietest
+    text: De dienst wordt ten minste jaarlijks en na grote wijzigingen getest door een onafhankelijke partij; de opdrachtgever krijgt de samenvatting en het herstelplan.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je.
+    rationale: Toont aan dat de beveiliging in de praktijk werkt.
+    toetsing: Pentestrapport (samenvatting) en herstelplan.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: bio2
+    article: ISO 27002:2022 8.8
+
+  - id: SEC-POSTQUANTUM
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: gunningscriterium
+    title: Crypto-agility en post-quantum
+    text: Inschrijvingen worden beoordeeld op een plan om cryptografie tijdens de looptijd te vervangen door post-quantum-veilige algoritmen.
+    applies_when: {langlopend: true}
+    why_not:
+      langlopend: Bij een kort contract is de overstap naar post-quantum-cryptografie nog niet aan de orde.
+    rationale: Gegevens die lang vertrouwelijk moeten blijven, lopen risico op 'nu opslaan, later ontsleutelen'.
+    toetsing: Plan in de inschrijving.
+    marktimpact: laag
+    herkomst: ["7.2"]
+    source: hent-amsterdam
+
+  # --- SOV-8 Duurzaamheid -----------------------------------------------------
+  - id: ENV-RAPPORTAGE
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-8]
+    type: gunningscriterium
+    title: Duurzaamheid van de dienst
+    text: Inschrijvingen worden beoordeeld op rapportage over energieverbruik, aandeel hernieuwbare energie en efficiëntie van de datacenters die de dienst gebruikt.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst draait niet in een datacenter van de leverancier.
+    rationale: SOV-8 uit het Cloud Sovereignty Framework; als gunningscriterium omdat er geen harde wettelijke ondergrens voor deze opdracht is.
+    toetsing: Jaarlijkse duurzaamheidsrapportage.
+    marktimpact: laag
+    herkomst: ["7.8"]
+    source: ecsf
+
+  # ===========================================================================
+  # AANVULLING uit docs/sources.md (architectuur, IBD, VNG/DICTU, Rijk)
+  # ===========================================================================
+
+  - id: DPIA-MAATREGELEN
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Maatregelen uit de DPIA in het contract
+    text: De maatregelen die uit de DPIA volgen en bij de leverancier liggen, worden in het contract vastgelegd; de leverancier rapporteert over de uitvoering ervan.
+    applies_when: {persoonsgegevens: true, zeer_gevoelig: true}
+    why_not:
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt, dus er is geen DPIA.
+      zeer_gevoelig: Er zijn geen zeer gevoelige gegevens; een DPIA en de maatregelen daaruit zijn niet standaard nodig.
+    rationale: Een DPIA heeft pas effect als de maatregelen bij de leverancier ook afdwingbaar zijn.
+    toetsing: Maatregelenlijst als bijlage bij het contract; rapportage in contractmanagement.
+    marktimpact: laag
+    herkomst: ["3.5"]
+    source: dpia-framework
+
+  - id: PLC-RAPPORTAGE
+    laag: contractvoorwaarden
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Periodieke rapportage en contractoverleg
+    text: De leverancier rapporteert ten minste per kwartaal over dienstverlening (SLA), beveiliging, incidenten en wijzigingen in de keten, en neemt deel aan periodiek contractoverleg.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je; contractmanagement blijft beperkt tot de levering.
+    rationale: Proportioneel leveranciersmanagement - grip houden op een leverancier die een dienst voor je draait.
+    toetsing: Rapportageformat en overlegstructuur in het contract.
+    marktimpact: laag
+    herkomst: ["7.6"]
+    source: ibd-plc
+
+  - id: PLC-AUDITRECHT
+    laag: contractvoorwaarden
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Auditrecht
+    text: De opdrachtgever mag, zelf of via een onafhankelijke auditor, controleren of de leverancier zijn verplichtingen nakomt; de leverancier verleent daaraan medewerking.
+    applies_when: {leverancier_beheert_dienst: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er valt geen dienstverlening te auditen.
+    rationale: Zonder auditrecht blijft de opdrachtgever afhankelijk van zelfverklaringen.
+    toetsing: Auditbepaling in het contract.
+    marktimpact: laag
+    herkomst: ["7.6"]
+    source: ibd-plc
+
+  - id: KRITIEK-PROCES-UITWIJK
+    laag: classificatie
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Uitwijk voor een kritiek proces
+    text: Voor een proces op de IBD-lijst van kritieke processen heeft de leverancier een uitwijkvoorziening en test hij de uitwijk ten minste jaarlijks samen met de opdrachtgever.
+    applies_when: {leverancier_beheert_dienst: true, kritiek_proces: true}
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je; uitwijk regel je zelf.
+      kritiek_proces: Het proces staat niet op de IBD-lijst van kritieke processen; de gewone continuïteitseisen volstaan.
+    rationale: Kritieke processen van gemeenten moeten ook bij grote verstoringen doorgaan.
+    toetsing: Uitwijkplan en verslag van de jaarlijkse test.
+    marktimpact: middel
+    herkomst: ["4.3", "4.6"]
+    source: ibd-bio2-kritieke-processen
+
+  - id: CLOUD-VERANTWOORDELIJKHEDEN
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Verantwoordelijkheden vastgelegd
+    text: De leverancier legt in een verantwoordelijkhedenmatrix vast welke taken (beveiliging, back-up, patching, beheer van identiteiten) bij hem liggen en welke bij de opdrachtgever.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd.
+    rationale: Bij clouddiensten ontstaan gaten als niet duidelijk is wie wat doet.
+    toetsing: Verantwoordelijkhedenmatrix bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["2.5", "7.7"]
+    source: handreiking-cloud
+
+  - id: CLOUD-DATALOCATIE-OPGAVE
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-3]
+    type: eis
+    title: Opgave van datacenterlocaties
+    text: De leverancier geeft op in welke landen en datacenters de gegevens worden opgeslagen en verwerkt (inclusief back-ups), en meldt een voorgenomen wijziging vooraf.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst draait niet bij de leverancier.
+    rationale: Basis voor elke eis over datalocatie en jurisdictie; ook op SEAL-1 moet de opdrachtgever weten waar zijn gegevens staan.
+    toetsing: Locatieopgave bij inschrijving; wijzigingsprocedure in het contract.
+    marktimpact: laag
+    herkomst: ["3.8"]
+    source: vng-bestek-cloud
+
+  - id: CLOUD-KLANTSCHEIDING
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-7]
+    type: eis
+    title: Gegevens gescheiden van andere klanten
+    text: In een gedeelde omgeving zijn de gegevens van de opdrachtgever logisch gescheiden van die van andere klanten, en is die scheiding aantoonbaar getest.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst draait niet in een gedeelde omgeving van de leverancier.
+    rationale: Voorkomt dat een fout of inbraak bij een andere klant je gegevens raakt.
+    toetsing: Beschrijving van de scheiding; pentest of assurance-rapport.
+    marktimpact: laag
+    herkomst: ["2.5"]
+    source: vng-bestek-cloud
+
+  - id: CLOUD-SOEVEREINITEITSBEOORDELING
+    laag: normen
+    levels: [SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-1]
+    type: eis
+    title: Soevereiniteit van de clouddienst onderbouwd
+    text: De inschrijver onderbouwt de soevereiniteit van de aangeboden clouddienst met het Toetsingsinstrument Soevereiniteit Clouddiensten van DICTU (of een gelijkwaardig instrument), als basis voor de beoordeling per doel.
+    applies_when: {cloud: true}
+    why_not:
+      cloud: De dienst wordt niet op afstand geleverd; een cloudbeoordeling is niet van toepassing.
+    rationale: Maakt claims over soevereiniteit toetsbaar en voorkomt 'sovereignty washing'.
+    toetsing: Ingevuld toetsingsinstrument met bewijs.
+    marktimpact: laag
+    herkomst: ["5.5"]
+    source: dictu-toetsingsinstrument
+
+  - id: GEMMA-SOFTWARECATALOGUS
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Geregistreerd in de GEMMA Softwarecatalogus
+    text: De leverancier registreert de oplossing in de GEMMA Softwarecatalogus, met de referentiecomponenten die zij invult en de standaarden die zij ondersteunt.
+    applies_when: {organisatie: gemeente, soort_inkoop: [saas, applicatie, maatwerk]}
+    why_not:
+      organisatie: Je bent geen gemeente; de GEMMA is de architectuur voor gemeenten.
+      soort_inkoop: Bij licenties of hosting is er geen gemeentelijke applicatie om te registreren.
+    rationale: Maakt de plek in het gemeentelijk applicatielandschap en de koppelingen inzichtelijk.
+    toetsing: Vermelding in de Softwarecatalogus.
+    marktimpact: laag
+    herkomst: ["2.4"]
+    source: gemma
+
+  - id: GEMMA-GEGEVENS-BIJ-DE-BRON
+    laag: normen
+    levels: [SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: gunningscriterium
+    title: Scheiding van gegevens en applicatie (Common Ground)
+    text: Inschrijvingen worden beoordeeld op de mate waarin gegevens gescheiden van de applicatie worden opgeslagen en via API's bij de bron worden bevraagd, volgens de Common Ground-principes.
+    applies_when: {organisatie: gemeente, soort_inkoop: [saas, applicatie, maatwerk]}
+    why_not:
+      organisatie: Je bent geen gemeente.
+      soort_inkoop: Bij licenties of hosting is de applicatie-architectuur geen onderdeel van de opdracht.
+    rationale: Scheiding van gegevens en applicatie maakt wisselen van applicatie eenvoudiger.
+    toetsing: Architectuurbeschrijving bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["2.7", "5.2"]
+    source: gemma
+
+  - id: NORA-BASISREGISTRATIES
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-6]
+    type: eis
+    title: Authentieke gegevens uit basisregistraties
+    text: De oplossing gebruikt de authentieke gegevens uit de basisregistraties via de landelijke voorzieningen en ondersteunt het terugmelden van twijfel over die gegevens.
+    applies_when: {koppelingen: true}
+    why_not:
+      koppelingen: De oplossing wisselt geen gegevens uit met basisregistraties of andere systemen.
+    rationale: Eenmalige vastlegging en meervoudig gebruik volgens het stelsel van basisregistraties.
+    toetsing: Opgave van gebruikte basisregistraties en koppelvlakken.
+    marktimpact: laag
+    herkomst: ["2.4"]
     source: nora
 
-  - id: SOVEREIGNTY-SCORE
-    levels: [SEAL-3, SEAL-4]
+  - id: RIJK-CLOUDBELEID
+    laag: normen
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
     sov: [SOV-1]
-    type: gunningscriterium
-    title: Extra punten boven het SEAL-minimum
-    text: Inschrijvingen die het minimale SEAL-niveau halen, krijgen punten voor hoe ver ze er per soevereiniteitsdoel boven uitkomen.
-    applies_when:
-      leverancier_beheert_dienst: true
+    type: eis
+    title: Past binnen het rijksbreed cloudbeleid
+    text: De inschrijver levert de informatie die de opdrachtgever nodig heeft om de clouddienst te toetsen aan het rijksbreed cloudbeleid, inclusief de risicoafweging die het beleid voorschrijft.
+    applies_when: {organisatie: rijk, cloud: true}
     why_not:
-      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst waarvan je de soevereiniteit kunt scoren.
+      organisatie: Je bent geen rijksorganisatie; het rijksbrede cloudbeleid is voor jou hooguit een referentie.
+      cloud: De dienst wordt niet op afstand geleverd.
+    rationale: Rijksorganisaties moeten clouddiensten toetsen aan het rijksbreed cloudbeleid.
+    toetsing: Informatiepakket bij de inschrijving.
+    marktimpact: laag
+    herkomst: ["6"]
+    source: rijks-cloudbeleid
+
+# =============================================================================
+# LAAG 2 - AANBESTEDINGSRECHT EN CONTROLES (stap 3c): toetsen op de set, geen eisen
+# =============================================================================
+controles:
+  - id: CTRL-PROPORTIONALITEIT
+    title: Proportionaliteit
+    text: Elke eis met marktimpact 'hoog' en elke combinatie van drie of meer eisen met marktimpact 'middel' wordt voorgelegd aan de inkoper met de vraag of de eis nodig is, of hij kan worden afgezwakt of kan worden omgezet in een gunningscriterium.
+    trigger: marktimpact hoog, of drie of meer keer middel
+    source: gids-proportionaliteit
+  - id: CTRL-FUNCTIONEEL
+    title: Functioneel en zonder merknamen
+    text: Eisen beschrijven een uitkomst of garantie, niet een product, merk of land van herkomst; waar een norm genoemd wordt, geldt 'of gelijkwaardig'.
+    trigger: altijd
+    source: aanbestedingswet
+    article: art. 1.10 en 2.76
+  - id: CTRL-JURISDICTIE
+    title: Jurisdictietoets
+    text: Valt de keten (deels) onder recht buiten de EU (zie JUR-EXTRATERRITORIAAL) en is het SEAL-niveau 3 of hoger, dan is het niveau mogelijk niet met maatregelen te halen. De inkoper kiest dan bewust - uitzondering motiveren, andere plaatsing of oplossing niet passend.
+    trigger: SEAL-3 of hoger en leverancier_beheert_dienst
     source: ecsf
+  - id: CTRL-GERUBRICEERD
+    title: Gerubriceerde informatie
+    text: Bij Departementaal Vertrouwelijk of hoger (VIR-BI) volgt een apart inkooptraject; deze eisenlijst is dan niet voldoende.
+    trigger: behoeftestelling 3.4
+    source: rijks-cloudbeleid
+  - id: CTRL-MARKTCONSULTATIE
+    title: Markttoets
+    text: Is een eis met marktimpact 'hoog' gangbaar leverbaar? Toets dat via een marktconsultatie of marktverkenning; is hij dat niet, dan afzwakken of omzetten in een gunningscriterium.
+    trigger: marktimpact hoog
+    source: pianoo
+  - id: CTRL-AUTONOMIE-AFWEGING
+    title: Afweging digitale autonomie vastleggen
+    text: Leg in het aanbestedingsdossier vast hoe digitale autonomie is meegewogen, welke eisen daaruit volgen en waarom andere zijn weggelaten (de uitvoer van deze tool).
+    trigger: altijd
+    source: toezichthouders-digitale-autonomie
+  - id: CTRL-VOLWASSENHEID
+    title: Koppeling met het volwassenheidsmodel
+    text: Noteer welk primair proces de inkoop ondersteunt en hoe volwassen de organisatie daar is op digitale autonomie; een lage volwassenheid vraagt meer aandacht voor exit en regie.
+    trigger: behoeftestelling 2.1
+    source: dacc-volwassenheidsmodel
+  - id: CTRL-QUICKSCAN
+    title: Quick scan vooraf
+    text: Gebruik de quick scan soevereiniteit als zelfevaluatie van de inkoper vóór de behoeftestelling, om afhankelijkheden in het huidige landschap te zien.
+    trigger: begin behoeftestelling
+    source: quickscan-soevereiniteit
+  - id: CTRL-REFERENTIEKADER
+    title: Toets aan het referentiekader
+    text: Controleer of de set eisen past bij de doelen uit het referentiekader digitale autonomie van BZK.
+    trigger: altijd
+    source: bzk-referentiekader
+
+# =============================================================================
+# BEWUST NIET MEEGENOMEN
+# =============================================================================
+niet_meegenomen:
+  - source: dora
+    name: Digital Operational Resilience Act
+    reason: Geldt alleen voor de financiële sector, niet voor gemeenten en andere overheden.
+  - source: cada
+    name: Cloud and AI Development Act
+    reason: Nog een voorstel, geen wet. Wel noemen als ontwikkeling.
+  - source: wbni
+    name: Wet beveiliging netwerk- en informatiesystemen
+    reason: Vervallen; vervangen door de Cyberbeveiligingswet per 15 augustus 2026.
+  - source: atlas-svb
+    name: SVB-materiaal (ATLAS, maatregelenbibliotheek, checklists)
+    reason: Alleen via Alkemio gedeeld voor gebruik tijdens de hackathon; mag niet in de repository. Eventueel alleen als interne controle naast de uitkomst.
+  - source: ams-inkooptool-lijst
+    name: Eisenbibliotheek van de DACC-inkooptool
+    reason: Niet gedeeld met teams; de jury gebruikt hem als controlelijst.

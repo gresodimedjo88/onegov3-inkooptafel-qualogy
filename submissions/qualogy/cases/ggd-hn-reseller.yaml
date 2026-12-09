@@ -4,7 +4,25 @@ seal: SEAL-2
 scope:
   soort_inkoop: licenties
   leverancier_beheert_dienst: false
-  persoonsgegevens: null
-  hooggerubriceerd: null
+  cloud: false
+  tussenpersoon: true
+  vervanging: false
+  langlopend: true      # tot zes jaar
+  raming_boven_fsr: false
+  organisatie: gemeente
+  burgerportaal: false
+  koppelingen: false
+  grensoverschrijdend: false
   gedeeld_gebruik: false
-  ai: false
+  offline_gebruik: false
+  ai: null
+  persoonsgegevens: null
+  zeer_gevoelig: null
+  zorg: false
+  beschikbaarheid_hoog: null
+  integriteit_hoog: null
+  hoge_burgerimpact: false
+  wettelijke_taak: false
+  kritiek_proces: false
+  onder_cbw: true
+  kritieke_entiteit: false

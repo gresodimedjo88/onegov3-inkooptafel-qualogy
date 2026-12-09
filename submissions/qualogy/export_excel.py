@@ -1,10 +1,12 @@
-"""Excel-overzicht van de eisenlijst, gegenereerd uit eisen.yaml, questions.yaml en cases/.
+"""Excel-overzicht van de eisenlijst, gegenereerd uit requirements.yaml, questions.yaml en cases/.
 
 De YAML-bestanden zijn de bron van waarheid; dit script maakt er een leesbaar overzicht van.
 Draai het opnieuw na elke wijziging:
 
     pip install openpyxl
-    python submissions/team-qualogy/export_excel.py   (vanuit de repo-root, met tooling geïnstalleerd)
+    python submissions/qualogy/export_excel.py   (vanuit de repo-root, met tooling geïnstalleerd)
+
+Het resultaat (Eisenlijst inkooptafel.xlsx) staat in .gitignore: het is een afgeleid bestand.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from openpyxl.utils import get_column_letter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tooling"))
-from inkooptafel import catalog, selectie  # noqa: E402
+from inkooptafel import advies, catalog, selectie  # noqa: E402
 
 SEALS = ["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"]
 SOVS = {
@@ -70,7 +72,8 @@ def fmt_condition(applies: dict, short: dict, labels: dict) -> str:
 
 
 def main() -> Path:
-    lib = catalog.load_file("requirements", HERE / "eisen.yaml")
+    lib = catalog.load_file("requirements", HERE / "requirements.yaml")
+    rules = catalog.load_file("rules", HERE / "rules.yaml")
     reqs = lib["requirements"]
     questions = catalog.load_yaml(HERE / "questions.yaml")["questions"]
     sources = {s["id"]: s for s in catalog.load("sources")["sources"]}
@@ -87,7 +90,7 @@ def main() -> Path:
     ws.title = "Toelichting"
     lines = [
         ("Eisenlijst Inkooptafel - team Qualogy", True),
-        ("Gegenereerd uit eisen.yaml, questions.yaml en cases/. Pas de YAML aan, niet dit bestand.", False),
+        ("Gegenereerd uit requirements.yaml, questions.yaml en cases/. Pas de YAML aan, niet dit bestand.", False),
         ("", False),
         ("Hoe het werkt", True),
         ("SEAL-niveau = zwaarte: een eis geldt alleen op de SEAL-niveaus die bij die eis staan.", False),
@@ -164,7 +167,8 @@ def main() -> Path:
     names = list(cases)
     results = {}
     for name, doc in cases.items():
-        sel, open_, out = selectie.select(doc, lib)
+        objectives, _ = advies.objectives_for(doc, rules)
+        sel, open_, out = selectie.select({**doc, "objectives": objectives}, lib)
         st = {r["id"]: ("gekozen", "") for r in sel}
         st |= {r["id"]: ("open", f"Eerst uitzoeken: {short.get(f, f)}") for r, f in open_}
         st |= {r["id"]: ("weg", reason) for r, reason in out}

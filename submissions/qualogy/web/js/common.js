@@ -1,7 +1,7 @@
 // Gedeelde hulpjes: inhoud ophalen, rekenen via de OpenFisca-API, opslaan, DOM bouwen.
 // Hier staan geen regels: elke uitkomst komt van /api/calculate of /api/trace.
 
-const WIZARD_KEY = "inkooptafel.wizard.v1";
+const WIZARD_KEY = "inkooptafel.wizard.v2";
 const TOETS_KEY = "inkooptafel.toets.v1";
 let inhoudCache = null;
 

@@ -14,7 +14,25 @@ profile:
 scope:
   soort_inkoop: saas
   leverancier_beheert_dienst: true
-  persoonsgegevens: null
-  hooggerubriceerd: false
-  gedeeld_gebruik: true
+  cloud: true
+  tussenpersoon: false
+  vervanging: true
+  langlopend: true      # 48 maanden + twee verlengingsopties
+  raming_boven_fsr: false
+  organisatie: gemeente
+  burgerportaal: false
+  koppelingen: true     # LV-BAG, BGT, GIS-viewer, DDS
+  grensoverschrijdend: false
+  gedeeld_gebruik: true # vier gemeenten
+  offline_gebruik: false
   ai: false
+  persoonsgegevens: null # dossiers/accounts? bewust onbekend
+  zeer_gevoelig: false
+  zorg: false
+  beschikbaarheid_hoog: true   # toets B = 4
+  integriteit_hoog: true # wettelijke basisregistratie
+  hoge_burgerimpact: false
+  wettelijke_taak: true  # Wet BAG
+  kritiek_proces: true   # aanname: BAG-bijhouding als kritiek proces; check IBD-lijst
+  onder_cbw: true
+  kritieke_entiteit: false

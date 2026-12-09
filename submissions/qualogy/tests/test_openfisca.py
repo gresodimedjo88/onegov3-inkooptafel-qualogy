@@ -66,12 +66,13 @@ def referentie(doc: dict):
 
 def vergelijk(docs: list[dict]):
     sim = simuleer(docs)
+    refs = [referentie(doc)[1] for doc in docs]
     for eis in LIB["requirements"]:
         naam = bronnen.eis_variabele(eis["id"])
         status = sim.calculate(naam, P).decode_to_str()
         reden = sim.calculate(naam + "_reden", P)
         for i, doc in enumerate(docs):
-            verwacht, verwachte_reden = referentie(doc)[1][eis["id"]]
+            verwacht, verwachte_reden = refs[i][eis["id"]]
             assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
 
 
@@ -90,25 +91,32 @@ PROFIELEN = [
 
 
 def test_alle_combinaties_gelijk_aan_referentie():
-    """Elke combinatie van feiten, SEAL-niveau en een reeks toetsuitkomsten: in een simulatie."""
-    opties = [[o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS]
+    """Een grote steekproef van feiten x SEAL-niveau x toetsuitkomst, in een simulatie.
+
+    Met ruim twintig vragen is elke combinatie te veel; een vaste steekproef (seed) plus elke
+    vraag afzonderlijk op elke waarde dekt alle voorwaarden in de bibliotheek.
+    """
+    opties = {q["key"]: [o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS}
+    rng = random.Random(7)
+    scopes = [{k: rng.choice(v) for k, v in opties.items()} for _ in range(250)]
+    basis = scopes[0]
+    scopes += [{**basis, k: w} for k, v in opties.items() for w in v]
     docs = []
-    for waarden in itertools.product(*opties):
-        scope = dict(zip((q["key"] for q in QUESTIONS), waarden, strict=True))
+    for scope in scopes:
         for seal, prof in itertools.product(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"], PROFIELEN):
             docs.append({"seal": seal, "scope": scope, **({"profile": prof} if prof else {})})
     sim = simuleer(docs)
+    refs = [referentie(doc) for doc in docs]
     for k in range(1, 9):
         niveau = sim.calculate(f"seal_sov_{k}", P)
         for i, doc in enumerate(docs):
-            objectives, _ = advies.objectives_for(doc, RULES)
-            assert niveau[i] == int(objectives.get(f"SOV-{k}", doc["seal"]).split("-")[1]), (k, doc)
+            assert niveau[i] == int(refs[i][0].get(f"SOV-{k}", doc["seal"]).split("-")[1]), (k, doc)
     for eis in LIB["requirements"]:
         naam = bronnen.eis_variabele(eis["id"])
         status = sim.calculate(naam, P).decode_to_str()
         reden = sim.calculate(naam + "_reden", P)
         for i, doc in enumerate(docs):
-            verwacht, verwachte_reden = referentie(doc)[1][eis["id"]]
+            verwacht, verwachte_reden = refs[i][1][eis["id"]]
             assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
 
 
@@ -195,6 +203,6 @@ def test_data_act_reform_raakt_alleen_clouddiensten():
     met = DataAct(TBS)
     docs = list(CASES.values())
     status = dict(zip(CASES, simuleer(docs, met).calculate("eis_data_act_switching", P).decode_to_str(), strict=True))
-    assert status == {"amsterdam-hent": "opgenomen", "ggd-forensisch": "weggelaten",
+    assert status == {"amsterdam-hent": "opgenomen", "ggd-forensisch": "opgenomen",
                       "ggd-hn-reseller": "weggelaten", "purmerend-bag": "opgenomen"}
     assert "eis_data_act_switching" not in TBS.variables

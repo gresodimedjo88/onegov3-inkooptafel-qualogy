@@ -19,7 +19,7 @@ const PRAKTIJK = [
 const STATUS = { opgenomen: ["in", "In bestek"], open: ["open", "Te doen"], weggelaten: ["out", "Niet nodig"] };
 
 let res = null;
-let keuze = { e: c.eisen.find((e) => e.id === "EXIT-JOINT")?.id ?? c.eisen[0].id, k: c.cases[c.cases.length - 1].key };
+let keuze = { e: c.eisen.find((e) => e.id === "EXIT-GEZAMENLIJK")?.id ?? c.eisen[0].id, k: c.cases[c.cases.length - 1].key };
 
 function soort(x) {
   const q = c.vragen.find((v) => v.key === "soort_inkoop");

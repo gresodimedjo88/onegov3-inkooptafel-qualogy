@@ -1,6 +1,6 @@
 # Inkooptafel: eisen die passen bij je inkoop
 
-A five-minute wizard for buyers in Dutch municipalities. From a SEAL level (EU Cloud Sovereignty Framework) and six questions about the purchase, it gives the digital-autonomy requirements for the tender, with source and article:
+A five-minute wizard for buyers in Dutch municipalities. From a SEAL level (EU Cloud Sovereignty Framework) and questions about the purchase (about twenty, grouped by theme), it gives the digital-autonomy requirements for the tender, with source and article:
 
 - **In je bestek**: requirements whose SEAL level fits (or that are a legal floor) and whose conditions hold.
 - **Te doen**: requirements that depend on a question answered with "Weet ik niet". They are never dropped silently.
@@ -39,7 +39,7 @@ Options: `--host` and `--port`.
 
 - **Wizard** (`index.html`): rol → Niveau → Wat koop je in? → Jouw eisenset → Export. The information manager can refine the level with four short toets questions (high = score 4, low = score 2) or with the full toets. The summary shows which objectives move above the general level and why. Answers are kept in the browser (`localStorage`). "Stuur door" opens an email draft.
 - **Achter de schermen**:
-  - **Vier cases** (`vier-cases.html`): the twelve requirements × the four supplied cases in one OpenFisca call. Click a cell for the reason and the OpenFisca variables behind it. Also shows the SEAL level per objective and how the HenT Amsterdam tender compares with the tool's proposal.
+  - **Vier cases** (`vier-cases.html`): every requirement × the four supplied cases in one OpenFisca call. Click a cell for the reason and the OpenFisca variables behind it. Also shows the SEAL level per objective and how the HenT Amsterdam tender compares with the tool's proposal.
   - **Beleid als code** (`beleid.html`): adds a new requirement (Data Act switching) as an OpenFisca reform. It computes live, per case, what changes (`/api` against `/api-data-act`), and checks that the twelve existing requirements stay the same. Also lists the library by source and the parameters.
   - **Classificatietoets** (`toets.html`): the full toets (process, B, I, V), with the worked example or blank. The outcome is computed live. "Gebruik in de wizard" makes the wizard use it.
   - **Hoe het samenhangt** (`samenhang.html`): the OpenFisca trace (`/api/trace`) of the current wizard state as a diagram: answers → toets outcome and purchase facts → rules → SEAL per objective → requirements. Green counts, red is why a requirement is left out, orange is an open question. "Toon alles" also shows rules that do not fire. The same trace is listed as text below the diagram. Rendered offline with Viz.js (`web/vendor`).
@@ -48,7 +48,8 @@ Options: `--host` and `--port`.
 
 | File | What | Change it to |
 |---|---|---|
-| `requirements.yaml` | The library: SEAL levels, objective (`sov`), conditions, source and article, `why_not` reasons, `floor` for legal minimums | Add or fix requirements: a new entry becomes an OpenFisca variable automatically |
+| `requirements.yaml` | The library: SEAL levels, objective (`sov`), conditions, source and article, `why_not` and `rationale`, how to verify (`toetsing`), market impact, layer, `floor` for legal minimums; plus `controles` (procurement-law checks) and `niet_meegenomen` | Add or fix requirements: a new entry becomes an OpenFisca variable automatically |
+| `export_excel.py` | Builds `Eisenlijst inkooptafel.xlsx` (requirements, questions, outcome per case, coverage, sources, checks) from the YAML; the file is git-ignored | Run it after changing the YAML (`pip install openpyxl`) |
 | `questions.yaml` | The purchase questions, one per fact | Ask about a new fact |
 | `waarschuwingen.yaml` | "Onderbouw" notes when certain requirements are selected together | Add a note |
 | `cases/*.yaml`, `case_labels.yaml` | The four supplied cases (scope, SEAL level, toets profile) | Add a worked case |
@@ -66,12 +67,13 @@ openfisca test --country-package openfisca_inkooptafel submissions/qualogy/tests
 ```
 
 - `tests/test_submission.py`: every condition has a question and a buyer-facing reason, legal floors apply at every level, unknown facts are asked about, and each case gives the expected set (reference engine).
-- `tests/test_openfisca.py`: OpenFisca against the reference engine (`tooling/inkooptafel`). It covers every combination of answers × four SEAL levels × five toets profiles, the worked example plus 400 random full toetsen, and the parameters against `rules.yaml`. It also checks that the short toets wins over individual questions, and that the Data Act reform affects only cloud services run by a supplier.
+- `tests/test_openfisca.py`: OpenFisca against the reference engine (`tooling/inkooptafel`). It covers a fixed random sample of answers plus every answer to every question on its own, × four SEAL levels × five toets profiles, the worked example plus 400 random full toetsen, and the parameters against `rules.yaml`. It also checks that the short toets wins over individual questions, and that the Data Act reform affects only cloud services run by a supplier.
 - `tests/openfisca/cases.yaml`: OpenFisca YAML tests per case (SEAL per objective and the status of every requirement).
 
 ## Assumptions and limitations
 
-- **Starter library.** The twelve requirements are written from the public sources they cite, but nobody has checked them against those sources yet. This is advice to the buyer, not legal advice.
+- **Library (81 requirements).** Built from the team's source matrix and needs statement (layers: law as the floor, contract terms, standards and frameworks, classification), each with its source, why it applies, why it may be left out, and how to verify it. Nobody has checked them against those sources yet; GIBIT/ARBIT article numbers are still to be added. This is advice to the buyer, not legal advice.
+- **No SVB material.** ATLAS and the SVB measure library were shared on Alkemio only and are not used.
 - **Unknown SEAL level** counts as Gemiddeld (SEAL-2). This is a parameter (`aannames/seal_bij_onbekend`) and is marked as an assumption in the export.
 - **Short toets**: "Direct merkbaar" / "Groot" count as score 4 (high), "Op te vangen" / "Beperkt" as score 2 (low). "High" means a score of 4 or more (`toets/hoog_vanaf`). These thresholds are our assumptions; the toets gives none.
 - **Toets outcomes and SEAL levels for the cases are our assumptions**, because the DACC matrix is not shared. The reseller case has no toets outcome, to show the flow works without one.
