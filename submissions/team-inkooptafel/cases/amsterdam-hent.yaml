@@ -1,0 +1,18 @@
+# cases/tenderned-hent-amsterdam.md. Hosting layer for 126 applications; AI is in the
+# innovation scope but not specified, so it stays unknown.
+name: Hosting and technical management (HenT), Amsterdam
+seal: SEAL-3
+# Toets outcome for the hosting layer as a whole (our assumption): it carries
+# critical processes and the most sensitive applications in the landscape.
+profile:
+  proceskritikaliteit: kritiek
+  B: 5
+  I: 4
+  V: geheim
+scope:
+  soort_inkoop: hosting
+  leverancier_beheert_dienst: true
+  persoonsgegevens: true
+  hooggerubriceerd: true
+  gedeeld_gebruik: false
+  ai: null

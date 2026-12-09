@@ -1,0 +1,57 @@
+# From a toets outcome to a SEAL level per sovereignty objective.
+# Format: data/schemas/rules.schema.json, evaluated by tooling/inkooptafel/advies.py.
+#
+# How it combines: every rule whose `when` holds contributes its levels; per objective
+# the highest wins. Objectives no rule mentions follow the overall SEAL level (step 02).
+# The requirements themselves live in requirements.yaml; these rules only set levels.
+#
+# OUR ASSUMPTIONS, to be checked with the challenge owners. "High" means a score of 4
+# or more (the toets gives no threshold). A V of "onbekend" sets nothing on purpose:
+# find out first, do not guess.
+
+rules:
+  - id: V-GEHEIM
+    when:
+      v_in: [geheim]
+    sovereignty:
+      SOV-2: SEAL-3
+      SOV-3: SEAL-3
+    rationale: Secret data must stay under enforceable EU jurisdiction, with at most marginal non-EU control over the data.
+
+  - id: V-VERTROUWELIJK
+    when:
+      v_in: [vertrouwelijk]
+    sovereignty:
+      SOV-2: SEAL-2
+      SOV-3: SEAL-2
+    rationale: Confidential data, including personal data, needs EU law that applies and can be enforced.
+
+  - id: V-OPENBAAR
+    when:
+      v_in: [openbaar]
+    sovereignty:
+      SOV-3: SEAL-1
+    rationale: The data is public, so data sovereignty can stay at the lowest level; other objectives still count.
+
+  - id: KERN-LEVERANCIER
+    when:
+      proceskritikaliteit_in: [kern, kritiek]
+      leveranciersafhankelijk: true
+    sovereignty:
+      SOV-4: SEAL-2
+    rationale: A core or critical process that depends on a supplier needs workable exit and transfer.
+
+  - id: B-HOOG-LEVERANCIER
+    when:
+      b_min: 4
+      leveranciersafhankelijk: true
+    sovereignty:
+      SOV-4: SEAL-3
+    rationale: When an outage is felt within a day and a supplier runs the service, operations must continue under EU control.
+
+  - id: I-HOOG
+    when:
+      i_min: 4
+    sovereignty:
+      SOV-7: SEAL-3
+    rationale: High integrity needs security and compliance controls the buyer can verify under EU rules.

@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/govtechnl/onegov3-inkooptafel/data/schemas/scope.schema.json",
+  "title": "Procurement scope",
+  "description": "What is being procured: the chosen SEAL level and facts about the scope (yes/no or a text value such as the kind of purchase). null means unknown: the tool then asks instead of guessing. The flag names are a starter vocabulary; teams may add their own.",
+  "type": "object",
+  "required": [
+    "seal",
+    "scope"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "seal": {
+      "enum": [
+        "SEAL-1",
+        "SEAL-2",
+        "SEAL-3",
+        "SEAL-4"
+      ]
+    },
+    "objectives": {
+      "description": "Optional SEAL level per sovereignty objective (EU Cloud Sovereignty Framework). Overrides `seal` for the requirements that serve that objective.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "SOV-1",
+          "SOV-2",
+          "SOV-3",
+          "SOV-4",
+          "SOV-5",
+          "SOV-6",
+          "SOV-7",
+          "SOV-8"
+        ]
+      },
+      "additionalProperties": {
+        "enum": [
+          "SEAL-1",
+          "SEAL-2",
+          "SEAL-3",
+          "SEAL-4"
+        ]
+      }
+    },
+    "profile": {
+      "description": "Optional toets outcome (see tooling/inkooptafel/toets.py). With a rules file, it sets the SEAL level per objective; explicit `objectives` win.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proceskritikaliteit": {
+          "enum": [
+            "kritiek",
+            "kern",
+            "ondersteunend",
+            "onbekend"
+          ]
+        },
+        "B": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 5
+        },
+        "I": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 5
+        },
+        "V": {
+          "enum": [
+            "openbaar",
+            "vertrouwelijk",
+            "geheim",
+            "onbekend"
+          ]
+        },
+        "leveranciersafhankelijk": {
+          "type": "boolean"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "boolean",
+          "string",
+          "null"
+        ]
+      }
+    }
+  }
+}

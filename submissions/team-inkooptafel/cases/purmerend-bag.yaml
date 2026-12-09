@@ -1,0 +1,20 @@
+# cases/tenderned-bag-purmerend.md. Personal data left unknown on purpose: the notice
+# does not say (case files, user accounts?), so the tool asks instead of guessing.
+name: SaaS BAG application, Purmerend
+seal: SEAL-2
+# Toets outcome (our assumption): the BAG is a statutory base register that must be kept
+# up to date and delivered to the national register, so B and I are high. V stays
+# unknown until it is clear whether personal data is involved. With rules.yaml this
+# raises only operational (and security) sovereignty to SEAL-3.
+profile:
+  proceskritikaliteit: kern
+  B: 4
+  I: 4
+  V: onbekend
+scope:
+  soort_inkoop: saas
+  leverancier_beheert_dienst: true
+  persoonsgegevens: null
+  hooggerubriceerd: false
+  gedeeld_gebruik: true
+  ai: false
