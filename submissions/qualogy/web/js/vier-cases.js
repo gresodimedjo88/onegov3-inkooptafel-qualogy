@@ -1,5 +1,5 @@
 // Vier cases naast elkaar: één OpenFisca-berekening met vier inkopen.
-import { bereken, bron, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen } from "./common.js";
+import { bereken, bron, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen, WET_STATUS, wetUitleg } from "./common.js";
 import { caseInvoer } from "./vier-cases-invoer.js";
 
 const c = await inhoud();
@@ -29,12 +29,12 @@ function soort(x) {
 function render() {
   const kop = h("div", { style: "display:flex;flex-direction:column;gap:8px" },
     h("h1", {}, "Vier cases, dezelfde regels"),
-    h("p", { class: "lead" }, "Elke cel is door OpenFisca berekend uit het SEAL-niveau, het toetsprofiel en de antwoorden over de inkoop. Klik op een cel voor de reden."));
+    h("p", { class: "lead" }, "Elke cel is door OpenFisca berekend uit het SEAL-niveau, het toetsprofiel, het wettelijk kader en de antwoorden over de inkoop. Klik op een cel voor de reden."));
   if (!res) { main.replaceChildren(kop, h("p", { class: "laden" }, "Rekenen…")); return; }
   const thead = h("thead", {}, h("tr", {}, h("th", {}, "Eis"), c.cases.map((x) =>
     h("th", {}, x.label, h("span", { class: "meta" }, "SEAL-" + x.seal + " · " + soort(x))))));
   const rijen = c.eisen.map((e) => h("tr", {},
-    h("th", {}, e.title, h("span", { class: "meta" }, bron(e) + " · " + (e.floor ? "wettelijke bodem" : "SOV-" + e.sov.join(", SOV-")))),
+    h("th", {}, e.title, h("span", { class: "meta" }, bron(e) + " · " + (e.wet ? "volgt uit de wet" : e.floor ? "wettelijke bodem" : "SOV-" + e.sov.join(", SOV-")))),
     c.cases.map((x) => {
       const st = res[x.key][e.var];
       const [cls, tekst] = STATUS[st];
@@ -53,11 +53,19 @@ function render() {
     h("strong", {}, e.title + ": " + STATUS[st][1].toLowerCase()),
     h("span", {}, uitleg(c, r, e, st, r[e.var + "_reden"])),
     h("span", { class: "waar" }, "OpenFisca: " + e.var + " = " + st + " · " + e.var + "_reden = " + r[e.var + "_reden"] +
-      " · " + (e.sov.length ? e.sov.map((k) => "seal_sov_" + k + " = " + r["seal_sov_" + k]).join(", ") : "seal_gebruikt = " + r.seal_gebruikt)));
+      " · " + (e.wet ? "wet_" + e.wet + " = " + r["wet_" + e.wet] : e.sov.length ? e.sov.map((k) => "seal_sov_" + k + " = " + r["seal_sov_" + k]).join(", ") : "seal_gebruikt = " + r.seal_gebruikt)));
   const profiel = h("div", { class: "raster" }, h("table", {},
     h("thead", {}, h("tr", {}, h("th", {}, "SEAL per doel"), c.cases.map((x) => h("th", {}, x.label)))),
     h("tbody", {}, Object.keys(c.doelen).map((k) => h("tr", {}, h("th", {}, "SOV-" + k + " " + c.doelen[k]),
       c.cases.map((x) => h("td", {}, niveauNaam(c, res[x.key]["seal_sov_" + k]))))))));
+  const wettelijk = h("div", { class: "raster" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Wet"), c.cases.map((x) => h("th", {}, x.label)))),
+    h("tbody", {}, c.wetten.map((w) => h("tr", {}, h("th", {}, w.titel, h("span", { class: "meta" }, w.wet_naam + ", " + w.artikel)),
+      c.cases.map((x) => {
+        const [tekst, cls] = WET_STATUS[res[x.key][w.var]];
+        return h("td", {}, h("span", { class: "cel " + cls, style: "display:block;padding:8px;text-align:center" }, tekst),
+          h("span", { class: "meta" }, wetUitleg(c, res[x.key], w)));
+      }))))));
   const praktijk = h("section", { style: "display:flex;flex-direction:column;gap:12px" },
     h("h2", {}, "Getoetst aan de praktijk: HenT Amsterdam (TN-534511)"),
     h("p", {}, "Wat vroeg de gepubliceerde aanbesteding, en wat stelt de tool voor?"),
@@ -66,6 +74,8 @@ function render() {
       h("tbody", {}, PRAKTIJK.map(([a, b, t]) => h("tr", {}, h("th", {}, a), h("td", {}, b), h("td", {}, t)))))),
     h("p", { class: "hulp" }, "De jury vergelijkt de sets ook met de (niet-gedeelde) DACC-bibliotheek. SEAL-niveaus en toetsuitkomsten per case zijn aannames van het team."));
   main.replaceChildren(kop, h("div", { class: "raster" }, h("table", {}, thead, h("tbody", {}, rijen, totaal))), detail,
+    h("h2", {}, "Wettelijk kader per case"),
+    h("p", {}, "OpenFisca toetst per wet of hij geldt. Een eis die uit een wet volgt, neemt die uitkomst over, op elk SEAL-niveau."), wettelijk,
     h("h2", {}, "SEAL per doel, na de regels"), profiel, praktijk);
 }
 

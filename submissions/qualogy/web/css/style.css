@@ -20,7 +20,7 @@ button { font: inherit; }
 .top .rechts { margin-left: auto; }
 nav.stappen { background: #fff; border-bottom: 1px solid var(--rand); }
 nav.stappen ol { max-width: 960px; margin: 0 auto; padding: 14px 24px; list-style: none; display: grid;
-                 grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+                 grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 nav.stappen li { display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: var(--tekst2); }
 nav.stappen li .balk { height: 4px; background: var(--rand); }
 nav.stappen li.klaar { color: #000; } nav.stappen li.klaar .balk { background: var(--groen); }
@@ -72,6 +72,7 @@ legend { font-weight: 700; font-size: 16px; padding: 0; margin-bottom: 8px; }
 .item > button strong { flex: 1; font-size: 16px; }
 .badge { flex: none; font-size: 12px; font-weight: 700; padding: 3px 8px; }
 .badge.eis { background: var(--rood); color: #fff; } .badge.gunning { background: var(--link); color: #fff; }
+.badge.wet { background: var(--blauw); color: #fff; } .badge.geldt { background: var(--groen); color: #fff; }
 .badge.todo, .badge.onderbouw { background: var(--geel); color: #000; } .badge.niet { background: #E6E6E6; color: #000; }
 .chev { color: var(--link); }
 .item .body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; }
