@@ -2,10 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "inkooptafel-app",
-      "runtimeExecutable": "tooling/.venv/bin/streamlit",
-      "runtimeArgs": ["run", "submissions/team-inkooptafel/app.py", "--server.headless", "true", "--server.port", "8501"],
-      "port": 8501
+      "name": "inkooptafel",
+      "runtimeExecutable": "tooling/.venv/bin/python",
+      "runtimeArgs": [
+        "submissions/qualogy/serve.py"
+      ],
+      "port": 8000
     }
   ]
 }

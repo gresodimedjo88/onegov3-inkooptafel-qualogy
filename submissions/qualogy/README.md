@@ -1,57 +1,82 @@
-# Inkooptafel: requirements that fit the procurement
+# Inkooptafel: eisen die passen bij je inkoop
 
-A five-minute question flow. From a SEAL level and a few facts about what is being bought, it gives:
+A five-minute wizard for buyers in Dutch municipalities. From a SEAL level (EU Cloud Sovereignty Framework) and six questions about the purchase, it gives the digital-autonomy requirements for the tender, with source and article:
 
-- **Selected**: requirements whose SEAL level fits (or that are a legal floor) and whose conditions hold, each with its source.
-- **Needs an answer first**: requirements that depend on a fact the buyer marked "Don't know". They are not dropped silently.
-- **Left out, and why**: a plain-language reason for each requirement left out, which the buyer can use to defend the choice.
+- **In je bestek**: requirements whose SEAL level fits (or that are a legal floor) and whose conditions hold.
+- **Te doen**: requirements that depend on a question answered with "Weet ik niet". They are never dropped silently.
+- **Niet nodig**: requirements left out, each with a plain reason the buyer can use to justify the choice.
 
-A second page, **Classificatietoets**, walks through every question of the toets (`data/toets.yaml`). It starts from the worked example, or blank for your own assessment, and shows the example's answers and outcome next to yours. As you answer, it shows the profile (process criticality, B, I, V), what still needs finding out, the BIO2 advice and the SEAL level per objective from `rules.yaml`. You can download your assessment as YAML and load it again later.
+The export is a PvE fragment as Markdown, or printed or saved as PDF from the browser.
 
-The pages are linked. Once you change an answer on the Classificatietoets page (or start blank, or load a file), your outcome feeds the requirements page for every demo case; the demo case then only fills in the purchase. You can still set B, I, V or process criticality by hand there, or switch back to the case's own outcome.
+**The rules run in [OpenFisca](https://openfisca.org/en/).** The front end is static HTML and JavaScript. It holds no rules and calls the OpenFisca Web API for every outcome. The country package `openfisca_inkooptafel` models:
 
-A third page, **How it links**, draws the whole chain as one diagram: the toets questions that decided each score → the toets outcome → the rules in `rules.yaml` that fired → the SEAL level per objective → each requirement, with the purchase (overall SEAL level and scope facts) as a second input. Green lines hold, red lines are why a requirement is left out, orange dashed lines are unknowns to find out, and dashed yellow marks a value set by hand. By default it shows only what is active; *Show everything* greys in the rest. Below the diagram, the same trace is listed as text per requirement.
+- the classificatietoets (B, I, V and process criticality), the full toets and the short version in the wizard;
+- the rules from toets outcome to a SEAL level per objective (`rules.yaml` as OpenFisca variables, the thresholds as parameters);
+- one variable per requirement (`eis_<id>`: opgenomen / open / weggelaten, plus `eis_<id>_reden`), generated from `requirements.yaml`.
+
+The UI is in Dutch and follows the prototype (rijkshuisstijl colours).
 
 ## Run
 
 ```bash
-cd tooling
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,app]"
-cd ..
-streamlit run submissions/team-inkooptafel/app.py
+python -m venv tooling/.venv && source tooling/.venv/bin/activate
+pip install -e "tooling[dev]" -e submissions/qualogy
+python submissions/qualogy/serve.py        # http://127.0.0.1:8000
 ```
 
-Open http://localhost:8501. The sidebar switches between the requirements page (`app`), **Classificatietoets** and **How it links**.
+`serve.py` is the single start command. It serves:
 
-Tests: `pytest tooling/tests submissions/team-inkooptafel`. CLI without the UI:
-`python -m inkooptafel.selectie submissions/team-inkooptafel/cases/purmerend-bag.yaml --library submissions/team-inkooptafel/requirements.yaml --rules submissions/team-inkooptafel/rules.yaml`
+| Path | What |
+|---|---|
+| `/` | The wizard (`web/index.html`) and the behind-the-scenes pages |
+| `/api` | The OpenFisca Web API for the model (`/api/calculate`, `/api/trace`, `/api/spec`, `/api/variable/<name>`, `/api/parameters`) |
+| `/api-data-act` | The same API with the Data Act reform applied |
+| `/content.json` | Texts the pages show (questions, requirement texts, sources), built from the YAML files |
+
+Options: `--host` and `--port`.
+
+## Pages
+
+- **Wizard** (`index.html`): rol → Niveau → Wat koop je in? → Jouw eisenset → Export. The information manager can refine the level with four short toets questions (high = score 4, low = score 2) or with the full toets. The summary shows which objectives move above the general level and why. Answers are kept in the browser (`localStorage`). "Stuur door" opens an email draft.
+- **Achter de schermen**:
+  - **Vier cases** (`vier-cases.html`): the twelve requirements × the four supplied cases in one OpenFisca call. Click a cell for the reason and the OpenFisca variables behind it. Also shows the SEAL level per objective and how the HenT Amsterdam tender compares with the tool's proposal.
+  - **Beleid als code** (`beleid.html`): adds a new requirement (Data Act switching) as an OpenFisca reform. It computes live, per case, what changes (`/api` against `/api-data-act`), and checks that the twelve existing requirements stay the same. Also lists the library by source and the parameters.
+  - **Classificatietoets** (`toets.html`): the full toets (process, B, I, V), with the worked example or blank. The outcome is computed live. "Gebruik in de wizard" makes the wizard use it.
+  - **Hoe het samenhangt** (`samenhang.html`): the OpenFisca trace (`/api/trace`) of the current wizard state as a diagram: answers → toets outcome and purchase facts → rules → SEAL per objective → requirements. Green counts, red is why a requirement is left out, orange is an open question. "Toon alles" also shows rules that do not fire. The same trace is listed as text below the diagram. Rendered offline with Viz.js (`web/vendor`).
 
 ## What lives where
 
 | File | What | Change it to |
 |---|---|---|
-| `requirements.yaml` | The library: SEAL levels, conditions, source and article, `why_not` reasons, `floor` for legal minimums | Add or fix requirements |
-| `rules.yaml` | From a toets outcome (process criticality, B, I, V) to a SEAL level per objective; the highest level per objective wins | Change how classification drives levels |
-| `questions.yaml` | The questions, one per scope fact | Ask about a new fact |
-| `cases/*.yaml` | Scopes for the four supplied cases | Add a worked case |
-| `app.py` | UI only: asks questions and shows the result | Change the layout |
-| `pages/1_Classificatietoets.py` | UI for the full classificatietoets: every question, the example next to your own answers, profile and SEAL per objective live, download as YAML | Change the toets screen |
-| `pages/2_How_it_links.py` | UI only: the diagram from toets questions to requirements | Change the diagram page |
-| `linking.py` | Builds the trace (nodes and links) with the same engines, and renders it as Graphviz. No Streamlit, tested in `tests/test_linking.py` | Change what the diagram shows |
-| `state.py` | Keeps answers when you switch pages; lists the session keys the pages share | Share a new value between pages |
-| `tooling/inkooptafel/selectie.py` | The selection rules (deterministic, no LLM) | Change how selection works |
+| `requirements.yaml` | The library: SEAL levels, objective (`sov`), conditions, source and article, `why_not` reasons, `floor` for legal minimums | Add or fix requirements: a new entry becomes an OpenFisca variable automatically |
+| `questions.yaml` | The purchase questions, one per fact | Ask about a new fact |
+| `waarschuwingen.yaml` | "Onderbouw" notes when certain requirements are selected together | Add a note |
+| `cases/*.yaml`, `case_labels.yaml` | The four supplied cases (scope, SEAL level, toets profile) | Add a worked case |
+| `openfisca_inkooptafel/` | The OpenFisca country package: `feiten.py` (purchase facts), `toets.py` (classificatietoets), `soevereiniteit.py` (rules → SEAL per objective), `eisen.py` (requirement variables), `parameters/` (thresholds) | Change how outcomes are computed |
+| `openfisca_inkooptafel/reforms/` | The Data Act reform (YAML + `Reform` class) | Try out a policy change |
+| `openfisca_inkooptafel/inhoud.py` | Builds `/content.json` for the pages | Show more text in the UI |
+| `web/` | The front end (no rules; every outcome comes from the API) | Change the screens |
+| `rules.yaml` | The same rules as the OpenFisca model, read by the reference engine in `tooling/inkooptafel` | Keep in step with `parameters/soevereiniteit` (a test checks this) |
 
-Tests check that every condition has a question and a buyer-facing reason, that legal requirements apply at every SEAL level, that unknown facts are asked about rather than dropped, and that each case gives the expected set.
+## Tests
+
+```bash
+pytest submissions/qualogy
+openfisca test --country-package openfisca_inkooptafel submissions/qualogy/tests/openfisca
+```
+
+- `tests/test_submission.py`: every condition has a question and a buyer-facing reason, legal floors apply at every level, unknown facts are asked about, and each case gives the expected set (reference engine).
+- `tests/test_openfisca.py`: OpenFisca against the reference engine (`tooling/inkooptafel`). It covers every combination of answers × four SEAL levels × five toets profiles, the worked example plus 400 random full toetsen, and the parameters against `rules.yaml`. It also checks that the short toets wins over individual questions, and that the Data Act reform affects only cloud services run by a supplier.
+- `tests/openfisca/cases.yaml`: OpenFisca YAML tests per case (SEAL per objective and the status of every requirement).
 
 ## Assumptions and limitations
 
-- **Starter library.** The 12 requirements are written from the public sources they cite, but nobody has checked them against those sources yet. Not legal advice.
-- **SEAL per objective comes from the toets outcome** through `rules.yaml` (via `advies.objectives_for`). Objectives no rule mentions follow the overall level, and a level set by hand (`objectives` in a case file, or in the app) wins over the toets. The thresholds in `rules.yaml` ("high" = 4 or more) are our assumptions.
-- **Your toets wins over the demo case** once you changed an answer on the toets page. A value set by hand on the requirements page is kept until the toets outcome itself changes; then the toets outcome is applied again.
-- **Supplier dependency** on the requirements page and in the diagram comes from the purchase question "Will the supplier run the service", not from the toets toggle; the toets page's own SEAL panel uses the toets toggle.
-- **Answers live in the browser session.** Reloading the page starts over; download your assessment to keep it.
-- **Follow-up topics on the toets page** use our own threshold: "high" means a score of 4 or more, and V = Geheim. The toets gives no threshold.
-- **Toets outcomes for the cases are our assumptions.** The reseller case has none, to show the flow works without one.
-- **SEAL levels for the cases are our assumptions**, because the DACC matrix (step 02) is not shared.
+- **Starter library.** The twelve requirements are written from the public sources they cite, but nobody has checked them against those sources yet. This is advice to the buyer, not legal advice.
+- **Unknown SEAL level** counts as Gemiddeld (SEAL-2). This is a parameter (`aannames/seal_bij_onbekend`) and is marked as an assumption in the export.
+- **Short toets**: "Direct merkbaar" / "Groot" count as score 4 (high), "Op te vangen" / "Beperkt" as score 2 (low). "High" means a score of 4 or more (`toets/hoog_vanaf`). These thresholds are our assumptions; the toets gives none.
+- **Toets outcomes and SEAL levels for the cases are our assumptions**, because the DACC matrix is not shared. The reseller case has no toets outcome, to show the flow works without one.
+- **The Data Act requirement is a demo** of the mechanism. Its text and conditions have not been checked legally.
+- **Answers stay in the browser** (`localStorage`); nothing is sent anywhere except to the local OpenFisca API.
 - **No LLM** is used anywhere.
+
+Viz.js (MIT) and Graphviz (EPL-1.0) are vendored in `web/vendor`; see `web/vendor/README.md`.
