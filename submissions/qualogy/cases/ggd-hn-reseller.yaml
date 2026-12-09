@@ -8,3 +8,6 @@ scope:
   hooggerubriceerd: null
   gedeeld_gebruik: false
   ai: false
+  # Legal context (our assumption): a GGD falls under the Cbw; no data goes to the reseller.
+  cbw_entiteit: true
+  doorgifte_buiten_eer: false

@@ -64,6 +64,14 @@ class FormeelKritiek(Enum):
     nee = "Nee"
 
 
+class Toepassing(Enum):
+    """Of een wettelijke verplichting geldt voor deze inkoop."""
+
+    niet_van_toepassing = "Niet van toepassing"
+    van_toepassing = "Van toepassing"
+    onbekend = "Hangt af van een open vraag"
+
+
 class EisStatus(Enum):
     opgenomen = "In je bestek"
     open = "Te doen: hangt af van een open vraag"

@@ -43,8 +43,9 @@ def waarschuwingen() -> list[dict]:
     return _load(SUBMISSION / "waarschuwingen.yaml")["waarschuwingen"]
 
 
-def reform_eisen(name: str) -> list[dict]:
-    return _load(PACKAGE / "reforms" / f"{name}.yaml")["requirements"]
+@cache
+def wetten() -> list[dict]:
+    return _load(SUBMISSION / "wetten.yaml")["wetten"]
 
 
 def naam(waarde) -> str:
@@ -55,3 +56,7 @@ def naam(waarde) -> str:
 
 def eis_variabele(eis_id: str) -> str:
     return "eis_" + naam(eis_id)
+
+
+def wet_variabele(wet_id: str) -> str:
+    return "wet_" + naam(wet_id)

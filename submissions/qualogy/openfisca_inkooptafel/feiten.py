@@ -88,5 +88,29 @@ class leveranciersafhankelijk(Variable):
         return inkoop("leverancier_beheert_dienst", period) == JaNee.ja
 
 
+def toets_voorwaarden(voorwaarden: dict, inkoop, period):
+    """Toets voorwaarden (vraag -> gewenst antwoord of lijst) voor alle inkopen tegelijk.
+
+    Geeft (faalt, onbekend, faal_reden, open_reden): een feit dat niet klopt gaat voor een onbekend
+    feit; de reden is het eerste feit in de volgorde van de voorwaarden.
+    """
+    n = inkoop.count
+    faalt = np.zeros(n, dtype=bool)
+    onbekend = np.zeros(n, dtype=bool)
+    faal_reden = np.full(n, "", dtype=object)
+    open_reden = np.full(n, "", dtype=object)
+    for feit, gewenst in (voorwaarden or {}).items():
+        waarde = inkoop(feit, period)
+        leden = [lid(feit, w) for w in (gewenst if isinstance(gewenst, list) else [gewenst])]
+        bekend = waarde != KEUZES[feit].onbekend
+        klopt = np.any([waarde == x for x in leden], axis=0)
+        faal = bekend & ~klopt
+        faal_reden = np.where(faal & ~faalt, feit, faal_reden)
+        open_reden = np.where(~bekend & ~onbekend, feit, open_reden)
+        faalt |= faal
+        onbekend |= ~bekend
+    return faalt, onbekend, faal_reden, open_reden
+
+
 VARIABLES = [_vraagvariabele(v) for v in bronnen.vragen()] + [
     seal_niveau, seal_gebruikt, seal_is_aanname, leveranciersafhankelijk]

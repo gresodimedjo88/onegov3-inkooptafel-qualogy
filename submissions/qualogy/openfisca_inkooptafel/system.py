@@ -2,18 +2,18 @@ from pathlib import Path
 
 from openfisca_core.taxbenefitsystems import TaxBenefitSystem
 
-from . import eisen, feiten, soevereiniteit, toets
+from . import eisen, feiten, soevereiniteit, toets, wetten
 from .entities import entities
 
 PARAMETERS = Path(__file__).resolve().parent / "parameters"
 
 
 class CountryTaxBenefitSystem(TaxBenefitSystem):
-    """Het hele model: feiten, toets, soevereiniteit per doel en de eisen."""
+    """Het hele model: feiten, toets, soevereiniteit per doel, het wettelijk kader en de eisen."""
 
     def __init__(self):
         super().__init__(entities)
-        for module in (feiten, toets, soevereiniteit, eisen):
+        for module in (feiten, toets, soevereiniteit, wetten, eisen):
             for variabele in module.VARIABLES:
                 self.add_variable(variabele)
         self.load_parameters(PARAMETERS)

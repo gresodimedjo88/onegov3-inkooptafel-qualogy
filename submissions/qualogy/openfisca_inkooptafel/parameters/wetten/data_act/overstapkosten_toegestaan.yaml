@@ -1,0 +1,7 @@
+description: "Data Act art. 29: overstapkosten (hoogstens de kostprijs) zijn nog toegestaan"
+reference: https://eur-lex.europa.eu/eli/reg/2023/2854/oj
+values:
+  1900-01-01:
+    value: true
+  2027-01-12:
+    value: false

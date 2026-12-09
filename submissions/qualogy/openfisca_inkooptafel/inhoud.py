@@ -6,11 +6,9 @@ Dit bestand verzamelt alleen de leesbare teksten en de namen die de API verwacht
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import yaml
 
-from . import bronnen, feiten, soevereiniteit, toets
+from . import bronnen, feiten, soevereiniteit, toets, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -36,6 +34,20 @@ def _eis(e: dict) -> dict:
                          for k, v in (e.get("applies_when") or {}).items()},
         "why_not": e.get("why_not") or {}, "source": e["source"], "source_name": bron["name"],
         "source_url": bron.get("url"), "article": e.get("article"),
+        "wet": (wetten.WET_VAN_EIS.get(e["id"]) or {}).get("id"),
+    }
+
+
+def _wet(w: dict, tbs) -> dict:
+    bron = bronnen.bronnen().get(w["wet"], {"name": w["wet"]})
+    param = getattr(tbs.parameters.wetten, wetten.parameter_naam(w)).in_werking
+    vanaf = next((v.instant_str for v in sorted(param.values_list, key=lambda v: v.instant_str) if v.value), None)
+    return {
+        "id": w["id"], "var": bronnen.wet_variabele(w["id"]), "titel": w["titel"], "wet": w["wet"],
+        "wet_naam": bron["name"], "url": bron.get("url"), "artikel": w["artikel"], "omschrijving": w["omschrijving"],
+        "voorwaarden": {k: [_waarde(k, x) for x in (v if isinstance(v, list) else [v])]
+                        for k, v in w["voorwaarden"].items()},
+        "eisen": w["eisen"], "in_werking_vanaf": vanaf,
     }
 
 
@@ -122,7 +134,7 @@ def bouw(tbs) -> dict:
             "doelen": {k: int(getattr(getattr(p.soevereiniteit, naam), f"sov_{k}"))
                        for k in soevereiniteit.REGEL_DOELEN[naam]},
         })
-    reform_pad = bronnen.PACKAGE / "reforms" / "data_act.yaml"
+    da = p.wetten.data_act
     return {
         "periode": PERIODE,
         "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
@@ -139,6 +151,11 @@ def bouw(tbs) -> dict:
                        "kort_hoog": int(p.toets.kort.hoog), "kort_laag": int(p.toets.kort.laag)},
         "bronnen": {k: {"name": v["name"], "category": v.get("category"), "url": v.get("url")}
                     for k, v in bronnen.bronnen().items()},
-        "reform": {"eisen": [_eis(e) for e in bronnen.reform_eisen("data_act")],
-                   "yaml": Path(reform_pad).read_text("utf-8")},
+        "wetten": [_wet(w, tbs) for w in bronnen.wetten()],
+        "data_act": {"max_opzegtermijn_maanden": int(da.max_opzegtermijn_maanden),
+                     "max_overgangsperiode_dagen": int(da.max_overgangsperiode_dagen), "overstapkosten_tot": "2027-01-12"},
+        "beleid": {"jaren": ["2025", PERIODE],
+                   "wetten_yaml": (bronnen.SUBMISSION / "wetten.yaml").read_text("utf-8"),
+                   "in_werking_yaml": (bronnen.PACKAGE / "parameters" / "wetten" / "data_act" / "in_werking.yaml")
+                   .read_text("utf-8")},
     }

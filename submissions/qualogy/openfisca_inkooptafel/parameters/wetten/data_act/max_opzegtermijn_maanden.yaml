@@ -1,0 +1,7 @@
+description: "Data Act art. 25: hoogste opzegtermijn om een overstap te starten"
+reference: https://eur-lex.europa.eu/eli/reg/2023/2854/oj
+values:
+  2025-09-12:
+    value: 2
+metadata:
+  unit: "maanden"

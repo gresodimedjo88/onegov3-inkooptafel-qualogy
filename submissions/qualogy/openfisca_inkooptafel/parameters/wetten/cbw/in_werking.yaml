@@ -1,0 +1,9 @@
+description: "De Cyberbeveiligingswet (omzetting van NIS2) is van toepassing"
+reference: https://eur-lex.europa.eu/eli/dir/2022/2555/oj
+values:
+  1900-01-01:
+    value: false
+  2024-10-18:
+    value: true
+metadata:
+  bron: "NIS2 art. 41 geldt vanaf 18 oktober 2024; de Nederlandse Cbw kan later in werking treden. Pas deze datum aan als die bekend is."

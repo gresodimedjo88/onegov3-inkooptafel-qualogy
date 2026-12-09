@@ -1,6 +1,6 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
-import { bereken, bewaar, caseStaat, download, fout, groepeer, h, inhoud, KEYS, mailto, markdown, niveauNaam,
-         toetsStaat, uitleg, uitvoerVariabelen, vraag, wizardInvoer, wizardStaat, bron } from "./common.js";
+import { bereken, bewaar, bron, caseStaat, datum, download, fout, groepeer, h, inhoud, KEYS, mailto, markdown, niveauNaam,
+         toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -8,8 +8,14 @@ let res = null;
 let fouten = null;
 let teller = 0;
 
-const STAPPEN = ["Niveau", "Wat koop je in?", "Jouw eisenset", "Export"];
-const SECTIES = [...new Set(c.vragen.map((q) => q.section))];
+const STAPPEN = ["Niveau", "Wat koop je in?", "Wettelijk kader", "Jouw eisenset", "Export"];
+const JURIDISCH = "Wettelijk kader";
+const INKOOPVRAGEN = c.vragen.filter((q) => q.section !== JURIDISCH);
+const SECTIES = [...new Set(INKOOPVRAGEN.map((q) => q.section))];
+const N = STAPPEN.length;
+// Naar de stap (en pagina) waar een vraag staat.
+const naarVraag = (key) => vraag(c, key).section === JURIDISCH ? { stap: 3, pagina: 0 }
+  : { stap: 2, pagina: Math.max(0, SECTIES.indexOf(vraag(c, key).section)) };
 const KORT = [
   { key: "pk", label: "Hoe belangrijk is het proces?", opties: [["ondersteunend", "Ondersteunend"], ["kern", "Kern"], ["kritiek", "Kritiek"]] },
   { key: "b", label: "Hoe erg is een dag uitval?", opties: [["laag", "Op te vangen"], ["hoog", "Direct merkbaar"]] },
@@ -115,7 +121,7 @@ function stap1() {
   }
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:6px" },
-      h("span", { class: "stapnr" }, "Stap 1 van 4"),
+      h("span", { class: "stapnr" }, "Stap 1 van " + N),
       h("h1", { id: "q1" }, "Hoe soeverein moet dit systeem zijn?"),
       h("p", { style: "font-size:17px" }, "Dit niveau krijg je meestal van de informatiemanager. ",
         h("button", { type: "button", class: "linkknop", "aria-expanded": String(s.hulp), onclick: () => zet({ hulp: !s.hulp }, false) }, "Wat betekent dit?"))),
@@ -135,20 +141,53 @@ function stap1() {
 
 function stap2() {
   const sectie = SECTIES[s.pagina] ?? SECTIES[0];
-  const qs = c.vragen.filter((q) => q.section === sectie);
-  const eerste = c.vragen.indexOf(qs[0]) + 1;
+  const qs = INKOOPVRAGEN.filter((q) => q.section === sectie);
+  const eerste = INKOOPVRAGEN.indexOf(qs[0]) + 1;
   const g = res ? groepeer(c, res) : null;
   return h("section", { class: "kaart groot" },
     h("div", { style: "display:flex;flex-direction:column;gap:6px" },
-      h("span", { class: "stapnr" }, "Stap 2 van 4 · " + sectie + " · vraag " + eerste + "–" + (eerste + qs.length - 1) + " van " + c.vragen.length),
+      h("span", { class: "stapnr" }, "Stap 2 van " + N + " · " + sectie + " · vraag " + eerste + "–" + (eerste + qs.length - 1) + " van " + INKOOPVRAGEN.length),
       h("h1", {}, "Wat koop je in?")),
-    qs.map((q) => h("fieldset", {}, h("legend", {}, q.label), h("div", { class: "pillen", role: "radiogroup" },
-      q.options.map((o) => pil(s.scope[q.key], o.naam, o.label, () => zet({ scope: { ...s.scope, [q.key]: o.naam } }))),
-      q.unknown && pil(s.scope[q.key], "onbekend", "Weet ik niet", () => zet({ scope: { ...s.scope, [q.key]: "onbekend" } }))),
-      q.help && h("span", { class: "hulp" }, q.help))),
+    qs.map(vraagVeld),
     h("div", { class: "teller", "aria-live": "polite" }, g
       ? ["Tot nu toe: ", h("strong", {}, g.in.length), " in je bestek · ", h("strong", {}, g.open.length), " te doen · ", h("strong", {}, g.uit.length), " niet nodig"]
       : "Rekenen…"));
+}
+
+function vraagVeld(q) {
+  return h("fieldset", {}, h("legend", {}, q.label), h("div", { class: "pillen", role: "radiogroup" },
+    q.options.map((o) => pil(s.scope[q.key], o.naam, o.label, () => zet({ scope: { ...s.scope, [q.key]: o.naam } }))),
+    q.unknown && pil(s.scope[q.key], "onbekend", "Weet ik niet", () => zet({ scope: { ...s.scope, [q.key]: "onbekend" } }))),
+    q.help && h("span", { class: "hulp" }, q.help));
+}
+
+function stapWet() {
+  const qs = c.vragen.filter((q) => q.section === JURIDISCH);
+  const lijst = !res ? h("p", { class: "laden" }, "Rekenen…") : h("div", { class: "lijst" }, c.wetten.map((w) => {
+    const st = res[w.var], reden = res[w.var + "_reden"];
+    const [tekst, cls] = WET_STATUS[st];
+    const open = s.open === w.id;
+    const extra = w.wet === "data-act" ? "Opzegtermijn hoogstens " + c.data_act.max_opzegtermijn_maanden + " maanden · overgangsperiode hoogstens " +
+      c.data_act.max_overgangsperiode_dagen + " dagen · overstapkosten " + (res.data_act_overstapkosten_toegestaan
+        ? "tot " + datum(c.data_act.overstapkosten_tot) + " hoogstens de kostprijs" : "niet toegestaan") + "." : "";
+    return h("div", { class: "item" },
+      h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : w.id }, false) },
+        h("span", { class: "badge " + { in: "geldt", open: "todo", out: "niet" }[cls] }, tekst), h("strong", {}, w.titel),
+        h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
+      h("div", { class: "body" }, h("span", { class: "meta" }, w.wet_naam.replace(/ \(.*\)$/, "") + ", " + w.artikel), h("span", {}, wetUitleg(c, res, w)),
+        open && h("span", {}, w.omschrijving), open && extra && h("span", { class: "meta" }, extra),
+        open && h("span", { class: "meta" }, "Volgt hieruit: " + w.eisen.map((id) => c.eisen.find((e) => e.id === id)?.title || id).join(", ") +
+          " · in werking vanaf " + datum(w.in_werking_vanaf) + " · ", w.url && h("a", { href: w.url, target: "_blank", rel: "noopener" }, "wettekst")),
+        st === "onbekend" && vraag(c, reden).section !== JURIDISCH && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
+          onclick: () => zet({ ...naarVraag(reden), open: null }, false) }, "Beantwoord nu")));
+  }));
+  return h("section", { class: "kaart groot" },
+    h("div", { style: "display:flex;flex-direction:column;gap:6px" },
+      h("span", { class: "stapnr" }, "Stap 3 van " + N),
+      h("h1", {}, "Welke wetten gelden?"),
+      h("p", { style: "font-size:17px" }, "Sommige eisen volgen rechtstreeks uit de wet. OpenFisca toetst per wet of hij voor deze inkoop geldt; geldt hij, dan horen die eisen in je bestek, op elk niveau.")),
+    qs.map(vraagVeld),
+    h("h2", {}, "Het wettelijk kader voor deze inkoop"), lijst);
 }
 
 function waarschuwing(eis) {
@@ -178,19 +217,19 @@ function stap3() {
     const body = tab === "in" ? eis.text : uitleg(c, res, eis, status, reden);
     const meta = tab === "in" ? "Bron: " + bron(eis) + " · " + uitleg(c, res, eis, status, reden)
       : tab === "out" ? "Komt mee in de verantwoording van je export." : "Bron: " + bron(eis);
-    const pagina = tab === "open" ? SECTIES.indexOf(vraag(c, reden).section) : 0;
+    const doel = tab === "open" ? naarVraag(reden) : { stap: 2, pagina: 0 };
     return h("div", { class: "item" },
       h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : eis.id }, false) },
-        h("span", { class: "badge " + cls }, badge), h("strong", {}, eis.title),
+        h("span", { class: "badge " + cls }, badge), eis.wet && h("span", { class: "badge wet" }, "Wet"), h("strong", {}, eis.title),
         w && h("span", { class: "badge onderbouw" }, "Onderbouw"), h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
       open && h("div", { class: "body" }, h("span", {}, body), h("span", { class: "meta" }, meta),
         w && h("span", { class: "waarschuwing" }, w),
         tab === "open" && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
-          onclick: () => zet({ stap: 2, pagina, tab: null, open: null }, false) }, "Beantwoord nu")));
+          onclick: () => zet({ ...doel, tab: null, open: null }, false) }, "Beantwoord nu")));
   });
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
-      h("span", { class: "stapnr" }, "Stap 3 van 4"), h("h1", {}, "Jouw eisenset"), h("p", { class: "lead" }, zin)),
+      h("span", { class: "stapnr" }, "Stap 4 van " + N), h("h1", {}, "Jouw eisenset"), h("p", { class: "lead" }, zin)),
     h("div", { class: "tabs", role: "tablist", "aria-label": "Eisenset" }, tabs.map(([id, label]) =>
       h("button", { type: "button", class: "tab", role: "tab", "aria-selected": String(tab === id), onclick: () => zet({ tab: id, open: null }, false) }, label))),
     h("p", { class: "hulp" }, intro[tab]),
@@ -206,6 +245,8 @@ function document_(g) {
     h("strong", { class: "titel" }, "PvE-fragment digitale autonomie · " + caseNaam),
     h("span", {}, "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: navragen bij de informatiemanager)" : "") +
       (afw.length ? "; per doel: " + afw.map((k) => c.doelen[k] + " " + niveauNaam(c, res["seal_sov_" + k])).join(", ") : "")),
+    h("span", {}, "Wettelijk kader"), h("ul", {}, c.wetten.map((w) => h("li", {}, h("strong", {}, w.titel),
+      " (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w)))),
     h("span", {}, "1. Eisen (knock-out): " + ko.length), h("ul", {}, ko.map(eisRegel)),
     h("span", {}, "2. Gunningscriteria: " + gun.length), h("ul", {}, gun.map(eisRegel)),
     h("span", {}, "3. Nog te beantwoorden: " + g.open.length), h("ul", {}, g.open.map((x) => h("li", {}, x.eis.title + ": " + vraag(c, x.reden).label))),
@@ -222,7 +263,7 @@ function stap4() {
     [...new Set(g.open.map((x) => x.reden))].map((k) => "- " + vraag(c, k).label).join("\n") + "\n\nDank je!";
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
-      h("span", { class: "stapnr" }, "Stap 4 van 4"), h("h1", {}, "Klaar voor je bestek"),
+      h("span", { class: "stapnr" }, "Stap 5 van " + N), h("h1", {}, "Klaar voor je bestek"),
       h("p", { style: "font-size:17px" }, "Het document bevat je eisen en gunningscriteria met bron, de open vragen, en de verantwoording van wat je hebt weggelaten.")),
     document_(g),
     h("div", { class: "knoppen" },
@@ -234,13 +275,14 @@ function stap4() {
 function navigatie() {
   if (s.stap === 0) return "";
   const terug = () => (s.stap === 2 && s.pagina > 0) ? zet({ pagina: s.pagina - 1 }, false)
-    : zet({ stap: Math.max(0, s.stap - 1), pagina: s.stap === 3 ? SECTIES.length - 1 : 0 }, false);
+    : zet({ stap: Math.max(0, s.stap - 1), pagina: s.stap === 3 ? SECTIES.length - 1 : 0, open: null }, false);
   const verder = () => (s.stap === 2 && s.pagina < SECTIES.length - 1) ? zet({ pagina: s.pagina + 1 }, false)
-    : zet({ stap: Math.min(4, s.stap + 1), pagina: 0, tab: null, open: null }, false);
-  const label = s.stap === 1 ? "Volgende: wat koop je in? ›" : s.stap === 2 ? (s.pagina < SECTIES.length - 1 ? "Volgende vragen ›" : "Bekijk je eisenset ›") : "Naar export ›";
+    : zet({ stap: Math.min(N, s.stap + 1), pagina: 0, tab: null, open: null }, false);
+  const label = { 1: "Volgende: wat koop je in? ›", 2: s.pagina < SECTIES.length - 1 ? "Volgende vragen ›" : "Volgende: wettelijk kader ›",
+    3: "Bekijk je eisenset ›", 4: "Naar export ›" }[s.stap];
   return h("div", { class: "nav" },
     h("button", { type: "button", class: "knop wit", onclick: terug }, "‹ Vorige"),
-    s.stap < 4 && h("button", { type: "button", class: "knop", onclick: verder }, label));
+    s.stap < N && h("button", { type: "button", class: "knop", onclick: verder }, label));
 }
 
 function voet() {
@@ -254,7 +296,7 @@ function render() {
   stappenbalk();
   voet();
   const main = document.getElementById("inhoud");
-  const scherm = [start, stap1, stap2, stap3, stap4][s.stap]();
+  const scherm = [start, stap1, stap2, stapWet, stap3, stap4][Math.min(s.stap, N)]();
   main.replaceChildren(scherm, navigatie());
   if (fouten) fout(main, fouten);
 }

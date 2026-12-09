@@ -15,7 +15,6 @@ from inkooptafel import advies, catalog, selectie
 from inkooptafel import toets as ref_toets
 from openfisca_core.simulation_builder import SimulationBuilder
 from openfisca_inkooptafel import CountryTaxBenefitSystem, bronnen, soevereiniteit
-from openfisca_inkooptafel.reforms.data_act import DataAct
 from openfisca_inkooptafel.toets import B_KEUZES
 
 HERE = Path(__file__).resolve().parents[1]
@@ -64,14 +63,15 @@ def referentie(doc: dict):
     return objectives, uit
 
 
-def vergelijk(docs: list[dict]):
-    sim = simuleer(docs)
+def vergelijk(docs: list[dict], sim=None):
+    sim = sim or simuleer(docs)
+    refs = [referentie(doc)[1] for doc in docs]
     for eis in LIB["requirements"]:
         naam = bronnen.eis_variabele(eis["id"])
         status = sim.calculate(naam, P).decode_to_str()
         reden = sim.calculate(naam + "_reden", P)
         for i, doc in enumerate(docs):
-            verwacht, verwachte_reden = referentie(doc)[1][eis["id"]]
+            verwacht, verwachte_reden = refs[i][eis["id"]]
             assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
 
 
@@ -89,13 +89,21 @@ PROFIELEN = [
 ]
 
 
+JURIDISCH = {q["key"] for q in QUESTIONS if q.get("section") == "Wettelijk kader"}
+
+
 def test_alle_combinaties_gelijk_aan_referentie():
-    """Elke combinatie van feiten, SEAL-niveau en een reeks toetsuitkomsten: in een simulatie."""
+    """Elke combinatie van feiten, SEAL-niveau en een reeks toetsuitkomsten: in een simulatie.
+
+    De juridische vragen raken geen SEAL-niveau; die combinaties draaien met één niveau en profiel.
+    """
     opties = [[o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS]
     docs = []
     for waarden in itertools.product(*opties):
         scope = dict(zip((q["key"] for q in QUESTIONS), waarden, strict=True))
-        for seal, prof in itertools.product(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"], PROFIELEN):
+        alle = all(scope[k] is None for k in JURIDISCH)
+        varianten = itertools.product(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"], PROFIELEN) if alle else [("SEAL-2", None)]
+        for seal, prof in varianten:
             docs.append({"seal": seal, "scope": scope, **({"profile": prof} if prof else {})})
     sim = simuleer(docs)
     for k in range(1, 9):
@@ -103,13 +111,7 @@ def test_alle_combinaties_gelijk_aan_referentie():
         for i, doc in enumerate(docs):
             objectives, _ = advies.objectives_for(doc, RULES)
             assert niveau[i] == int(objectives.get(f"SOV-{k}", doc["seal"]).split("-")[1]), (k, doc)
-    for eis in LIB["requirements"]:
-        naam = bronnen.eis_variabele(eis["id"])
-        status = sim.calculate(naam, P).decode_to_str()
-        reden = sim.calculate(naam + "_reden", P)
-        for i, doc in enumerate(docs):
-            verwacht, verwachte_reden = referentie(doc)[1][eis["id"]]
-            assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
+    vergelijk(docs, sim)
 
 
 def _willekeurige_toets(rng: random.Random) -> dict:
@@ -191,10 +193,44 @@ def test_parameters_gelijk_aan_rules_yaml():
                 assert p.toets.hoog_vanaf == regel["when"][key]
 
 
-def test_data_act_reform_raakt_alleen_clouddiensten():
-    met = DataAct(TBS)
-    docs = list(CASES.values())
-    status = dict(zip(CASES, simuleer(docs, met).calculate("eis_data_act_switching", P).decode_to_str(), strict=True))
-    assert status == {"amsterdam-hent": "opgenomen", "ggd-forensisch": "weggelaten",
-                      "ggd-hn-reseller": "weggelaten", "purmerend-bag": "opgenomen"}
-    assert "eis_data_act_switching" not in TBS.variables
+def test_eisen_uit_een_wet_hebben_dezelfde_voorwaarden():
+    """Een eis die uit een wet volgt, is een wettelijke bodem met precies de voorwaarden van de wet."""
+    eisen = {e["id"]: e for e in LIB["requirements"]}
+    for wet in bronnen.wetten():
+        assert wet["eisen"], wet["id"]
+        for eis_id in wet["eisen"]:
+            eis = eisen[eis_id]
+            assert eis.get("floor"), eis_id
+            assert list((eis.get("applies_when") or {}).items()) == list(wet["voorwaarden"].items()), eis_id
+            assert eis["source"] == wet["wet"], eis_id
+
+
+def test_wettelijk_kader_per_case():
+    sim = simuleer(list(CASES.values()))
+    uit = {w["id"]: dict(zip(CASES, sim.calculate(bronnen.wet_variabele(w["id"]), P).decode_to_str(), strict=True))
+           for w in bronnen.wetten()}
+    assert uit == {
+        "avg_verwerker": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
+                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "avg_doorgifte": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "onbekend",
+                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "cbw_ketenbeveiliging": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
+                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "niet_van_toepassing",
+                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+    }
+
+
+def test_wet_geldt_pas_vanaf_de_ingangsdatum():
+    """De Data Act geldt vanaf 12 september 2025: in 2025 (rekendatum 1 januari) nog niet, in 2026 wel."""
+    hent = invoer(CASES["amsterdam-hent"])
+    jaren = {jaar: {k: {jaar: next(iter(v.values()))} for k, v in hent.items()} for jaar in ("2025", "2026")}
+    for jaar, verwacht in (("2025", ("niet_van_toepassing", "niet_in_werking", "weggelaten")),
+                           ("2026", ("van_toepassing", "", "opgenomen"))):
+        sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {"hent": jaren[jaar]}})
+        uit = (sim.calculate("wet_data_act_overstappen", jaar).decode_to_str()[0],
+               sim.calculate("wet_data_act_overstappen_reden", jaar)[0],
+               sim.calculate("eis_data_act_switching", jaar).decode_to_str()[0])
+        assert uit == verwacht, jaar
+    assert TBS.parameters("2027-01-11").wetten.data_act.overstapkosten_toegestaan
+    assert not TBS.parameters("2027-01-12").wetten.data_act.overstapkosten_toegestaan

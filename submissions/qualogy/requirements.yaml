@@ -36,9 +36,12 @@ requirements:
     text: De leverancier ondersteunt de zorgplicht van de opdrachtgever onder de Cyberbeveiligingswet, inclusief het onverwijld melden van beveiligingsincidenten die de dienst raken.
     applies_when:
       leverancier_beheert_dienst: true
+      cbw_entiteit: true
     why_not:
       leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is in dit contract geen ketenrisico onder de Cyberbeveiligingswet.
+      cbw_entiteit: Jouw organisatie valt niet onder de Cyberbeveiligingswet, dus de zorgplicht voor de keten geldt hier niet.
     source: cbw
+    article: zorgplicht en meldplicht (NIS2 art. 21 en 23)
 
   - id: EEA-PROCESSING
     levels: [SEAL-2, SEAL-3, SEAL-4]
@@ -167,3 +170,37 @@ requirements:
     why_not:
       leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst waarvan je de soevereiniteit kunt scoren.
     source: ecsf
+
+  - id: TRANSFER-SAFEGUARDS
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-2]
+    type: eis
+    title: Doorgifte buiten de EER alleen met waarborgen
+    text: De leverancier geeft persoonsgegevens alleen door naar landen buiten de EER op basis van een adequaatheidsbesluit of passende waarborgen (artikelen 45 en 46 AVG), meldt vooraf welke subverwerkers en landen het betreft, en volgt daarbij de instructies van de opdrachtgever.
+    applies_when:
+      leverancier_beheert_dienst: true
+      persoonsgegevens: true
+      doorgifte_buiten_eer: true
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert de dienst niet en bewaart geen gegevens, dus er is geen doorgifte door een verwerker.
+      persoonsgegevens: Er worden geen persoonsgegevens verwerkt, dus de doorgifteregels van de AVG zijn niet van toepassing.
+      doorgifte_buiten_eer: De persoonsgegevens blijven binnen de EER, dus hoofdstuk V van de AVG is niet van toepassing.
+    source: avg
+    article: hfst. V (art. 44-46)
+
+  - id: DATA-ACT-SWITCHING
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Overstappen volgens de Data Act
+    text: De leverancier maakt overstappen naar een andere aanbieder of naar eigen infrastructuur mogelijk zoals hoofdstuk VI van de Data Act voorschrijft, met een opzegtermijn van hoogstens twee maanden, een overgangsperiode van hoogstens 30 dagen en export van de gegevens in een gestructureerd, gangbaar en machineleesbaar formaat.
+    applies_when:
+      leverancier_beheert_dienst: true
+      soort_inkoop: [saas, hosting]
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst om van over te stappen.
+      soort_inkoop: Geen clouddienst; de overstapregels van de Data Act gelden voor gegevensverwerkingsdiensten zoals SaaS en hosting.
+    source: data-act
+    article: hfst. VI (art. 23-31)
