@@ -1,0 +1,20 @@
+# Voorbeeld van een beleidswijziging: een minimumeis uit de Data Act erbij.
+# Wordt als OpenFisca-reform toegevoegd (reforms/data_act.py), zodat het effect per case
+# naast de huidige regels te zien is. Tekst en voorwaarden moeten nog tegen de Data Act
+# worden gecontroleerd; dit is een voorbeeld om het mechanisme te tonen.
+requirements:
+  - id: DATA-ACT-SWITCHING
+    floor: true
+    levels: [SEAL-1, SEAL-2, SEAL-3, SEAL-4]
+    sov: [SOV-4]
+    type: eis
+    title: Overstappen volgens de Data Act
+    text: De leverancier maakt overstappen naar een andere aanbieder of naar eigen infrastructuur mogelijk zoals hoofdstuk VI van de Data Act voorschrijft, inclusief export van de gegevens in een gestructureerd, gangbaar en machineleesbaar formaat.
+    applies_when:
+      leverancier_beheert_dienst: true
+      soort_inkoop: [saas, hosting]
+    why_not:
+      leverancier_beheert_dienst: De leverancier beheert niets voor je, dus er is geen dienst om van over te stappen.
+      soort_inkoop: Geen clouddienst; de overstapregels gelden voor gegevensverwerkingsdiensten.
+    source: data-act
+    article: hfst. VI
