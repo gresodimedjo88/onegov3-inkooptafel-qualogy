@@ -37,7 +37,11 @@ Options: `--host` and `--port`.
 
 ## Pages
 
-- **Wizard** (`index.html`): rol → Niveau → Wat koop je in? → Wettelijk kader → Jouw eisenset → Export. The Wettelijk kader step asks the two legal questions and shows, per law, whether it applies and why. The information manager can refine the level with four short toets questions (high = score 4, low = score 2) or with the full toets. The summary shows which objectives move above the general level and why. Answers are kept in the browser (`localStorage`). "Stuur door" opens an email draft.
+- **Wizard** (`index.html`): after choosing a role, a navigation panel on the left shows where you are in the process, with the outcome so far under each step:
+  - **Stap 0 · Behoeftestelling**: Wat koop je in? (the purchase questions, per section) and Wettelijk kader (the two legal questions, and per law whether it applies and why).
+  - **Stap 1 · Classificatie**: four short toets questions (high = score 4, low = score 2) or the full toets.
+  - **Stap 2 · SEAL-niveau bepalen**: the general level, and which objectives the classificatie moves above or below it and why.
+  - **Stap 3 · Eisen**: waarom wel (in je bestek), waarom niet (niet nodig), te doen, and the export. Answers are kept in the browser (`localStorage`). "Stuur door" opens an email draft.
 - **Achter de schermen**:
   - **Vier cases** (`vier-cases.html`): the fourteen requirements and the legal framework × the four supplied cases in one OpenFisca call. Click a cell for the reason and the OpenFisca variables behind it. Also shows the SEAL level per objective and how the HenT Amsterdam tender compares with the tool's proposal.
   - **Beleid als code** (`beleid.html`): laws in time. It computes the four cases for 2025 and 2026 and shows what the Data Act (in force from 12 September 2025) changes, and checks that nothing else changes. Also lists the laws, the library by source and the parameters.

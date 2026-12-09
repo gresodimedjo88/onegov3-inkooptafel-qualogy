@@ -18,13 +18,38 @@ button { font: inherit; }
 .top a { color: #fff; font-size: 15px; }
 .top a[aria-current="page"] { font-weight: 700; text-decoration: none; border-bottom: 2px solid #fff; }
 .top .rechts { margin-left: auto; }
-nav.stappen { background: #fff; border-bottom: 1px solid var(--rand); }
-nav.stappen ol { max-width: 960px; margin: 0 auto; padding: 14px 24px; list-style: none; display: grid;
-                 grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-nav.stappen li { display: flex; flex-direction: column; gap: 6px; font-size: 15px; color: var(--tekst2); }
-nav.stappen li .balk { height: 4px; background: var(--rand); }
-nav.stappen li.klaar { color: #000; } nav.stappen li.klaar .balk { background: var(--groen); }
-nav.stappen li.nu { color: #000; font-weight: 700; } nav.stappen li.nu .balk { background: var(--link); }
+/* Navigatiepaneel links: waar je bent in het proces. */
+.werk { flex: 1; width: 100%; max-width: 1260px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); }
+.met-paneel .werk { grid-template-columns: 280px minmax(0, 1fr); }
+#stappen:empty { display: none; }
+.paneel { position: sticky; top: 0; padding: 32px 0 32px 24px; display: flex; flex-direction: column; gap: 10px; }
+.paneel-kop { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--tekst2); }
+.paneel > ol { list-style: none; margin: 0; padding: 0; background: #fff; display: flex; flex-direction: column; }
+.paneel > ol > li { border-left: 4px solid var(--rand); }
+.paneel > ol > li + li { border-top: 1px solid var(--grijs); }
+.paneel > ol > li.klaar { border-left-color: var(--groen); }
+.paneel > ol > li.nu { border-left-color: var(--link); background: var(--lichtblauw); }
+.paneel .fase { width: 100%; text-align: left; background: none; border: 0; padding: 14px; cursor: pointer;
+                display: flex; gap: 12px; align-items: flex-start; color: #000; }
+.paneel .fase:hover strong { text-decoration: underline; }
+.bol { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--rand); background: #fff;
+       display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--tekst2); }
+.paneel .klaar .bol { background: var(--groen); border-color: var(--groen); color: #fff; }
+.paneel .nu .bol { background: var(--link); border-color: var(--link); color: #fff; }
+.paneel .tekst { display: flex; flex-direction: column; gap: 2px; }
+.paneel .nr { font-size: 13px; color: var(--tekst2); }
+.paneel .tekst strong { font-size: 16px; color: var(--blauw); line-height: 1.3; }
+.paneel .samenvatting { font-size: 13px; color: var(--tekst2); line-height: 1.35; }
+.paneel .sub { list-style: none; margin: 0; padding: 0 12px 12px 54px; display: flex; flex-direction: column; gap: 2px; }
+.paneel .sub button { width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; cursor: pointer; font-size: 14px;
+                      color: var(--link); display: flex; justify-content: space-between; gap: 8px; }
+.paneel .sub button:hover { text-decoration: underline; }
+.paneel .sub button[aria-current="true"] { background: #fff; color: #000; font-weight: 700; }
+.paneel .sub .aantal { color: var(--tekst2); font-weight: 400; }
+.proces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 16px; }
+.proces li { display: flex; align-items: center; gap: 8px; }
+.item .waarom { line-height: 1.45; }
+.item .waarom.in strong { color: var(--groen); } .item .waarom.out strong { color: var(--tekst2); }
 main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 20px; }
 h1 { margin: 0; color: var(--blauw); font-size: 30px; line-height: 1.2; }
 h1.groot { font-size: 36px; line-height: 1.15; }
@@ -133,6 +158,12 @@ pre.code { background: #1E1E1E; color: #E6E6E6; padding: 16px; overflow-x: auto;
   #document, #document * { visibility: visible; }
   #document { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
 }
+@media (max-width: 900px) {
+  .met-paneel .werk { grid-template-columns: minmax(0, 1fr); }
+  .paneel { position: static; padding: 16px 24px 0; }
+  .paneel .sub { display: none; }
+}
+@media print { #stappen { display: none; } }
 @media (max-width: 760px) {
   .rollen, .twee, .toets-kolommen { grid-template-columns: 1fr; }
   .niveaus { grid-template-columns: repeat(2, minmax(0, 1fr)); }
