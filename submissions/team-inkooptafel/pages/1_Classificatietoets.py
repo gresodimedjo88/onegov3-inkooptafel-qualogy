@@ -11,6 +11,7 @@ Run:  streamlit run submissions/team-inkooptafel/app.py   (then pick this page)
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import streamlit as st
@@ -18,6 +19,11 @@ import yaml
 from inkooptafel import advies, catalog, selectie, toets
 
 HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))  # linking.py and state.py live next to app.py
+
+import linking  # noqa: E402
+import state  # noqa: E402
+
 EXAMPLE_PATH = catalog.REPO_ROOT / "tooling" / "examples" / "assessment-example.yaml"
 NA = "—"  # not answered
 YESNO = {"ja": "Ja", "nee": "Nee", "weet-ik-niet": "Weet ik niet"}
@@ -76,10 +82,13 @@ def collect() -> dict:
 
 def load_example() -> None:
     fill(EXAMPLE)
+    st.session_state.toets_loaded = collect()
 
 
 def start_blank() -> None:
     fill({"object": "", "level": "proces"})
+    st.session_state.toets_loaded = collect()
+    st.session_state.toets_touched = True
 
 
 def load_upload() -> None:
@@ -99,6 +108,8 @@ def load_upload() -> None:
     st.session_state.t_upload_error = errors or None
     if not errors:
         fill(doc["assessment"])
+        st.session_state.toets_loaded = collect()
+        st.session_state.toets_touched = True
 
 
 # ---------------------------------------------------------------- widgets
@@ -148,16 +159,19 @@ def profile_rows(p: dict) -> list[tuple[str, str, str]]:
 # ---------------------------------------------------------------- page
 
 st.set_page_config(page_title="Classificatietoets", layout="wide", initial_sidebar_state="expanded")
+state.keep()
 if "t_object" not in st.session_state:
-    load_example()
+    saved = st.session_state.get("toets_doc")
+    fill(saved["assessment"] if saved else EXAMPLE)
+    st.session_state.toets_loaded = collect()
 st.session_state.setdefault("show_example", True)
 
 with st.sidebar:
     st.markdown("**Start from**")
     c1, c2 = st.columns(2)
-    c1.button("Example", on_click=load_example, use_container_width=True,
+    c1.button("Example", on_click=load_example, width="stretch",
               help=f"Fill in the worked example: {EXAMPLE['object']}")
-    c2.button("Blank", on_click=start_blank, use_container_width=True,
+    c2.button("Blank", on_click=start_blank, width="stretch",
               help="Clear every answer and run your own assessment.")
     st.file_uploader("Or load a saved assessment (YAML)", type=["yaml", "yml"], key="t_upload",
                      on_change=load_upload)
@@ -236,10 +250,22 @@ with left:
 doc = collect()
 mine = toets.profile(doc, T)
 example = toets.profile({"assessment": EXAMPLE}, T)
+if doc != st.session_state.get("toets_loaded"):
+    st.session_state.toets_touched = True  # you changed an answer: this is now your own toets
+st.session_state.toets_doc = doc
+st.session_state.toets_full = mine
+st.session_state.toets_profile = linking.normalize(mine)
 
 with right:
     st.subheader("Uitkomst")
     st.caption("Updates as you answer. Computed by inkooptafel.toets, no language model.")
+    if st.session_state.get("toets_touched"):
+        st.success("This outcome now feeds the requirements page.", icon=":material/link:")
+        c1, c2 = st.columns(2)
+        c1.page_link("app.py", label="Requirements", icon=":material/gavel:")
+        c2.page_link("pages/2_How_it_links.py", label="How it links", icon=":material/account_tree:")
+    else:
+        st.caption("Change any answer, or start blank, to use your own outcome on the requirements page.")
     table = "| | Jouw toets | Voorbeeld |\n|---|---|---|\n" + "\n".join(
         f"| {name} | **{val}**<br>:gray[{why}] | {ex_val} |"
         for (name, val, why), (_, ex_val, _) in zip(profile_rows(mine), profile_rows(example), strict=True))
@@ -276,8 +302,9 @@ with right:
                     st.markdown(f"**{m['id']}**  \n:gray[{m['rationale']}]")
         else:
             st.caption("No rule applies to this outcome yet; every objective follows the overall SEAL level.")
-        st.caption("Thresholds in rules.yaml are our assumptions. Enter this outcome on the main page "
-                   "(Use the toets outcome) to get the requirement set.")
+        st.caption("Thresholds in rules.yaml are our assumptions. Here the supplier dependency comes "
+                   "from the toets; on the requirements page it comes from \"Will the supplier run the "
+                   "service\".")
 
     # Follow-up from the toets. "Hoog" = 4 or more and V = Geheim are our assumptions.
     triggers = {

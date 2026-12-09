@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import linking
+import state
 import streamlit as st
-
 from inkooptafel import advies, catalog, selectie
 
 HERE = Path(__file__).resolve().parent
@@ -23,6 +24,8 @@ SAME = "="
 KRIT = {"kritiek": "Critical", "kern": "Core", "ondersteunend": "Supporting", "onbekend": "Unknown"}
 CONF = {"openbaar": "Public", "vertrouwelijk": "Confidential", "geheim": "Secret", "onbekend": "Unknown"}
 SCORES = [1, 2, 3, 4, 5, DONT_KNOW]
+MINE, CASE = "mine", "case"
+SOURCE_LABEL = {MINE: "My toets", CASE: "This demo case"}
 
 
 def load():  # no cache: an edited YAML file shows on the next interaction
@@ -50,12 +53,35 @@ def load_case():
     for q in questions:
         value = doc["scope"].get(q["key"])
         st.session_state[q["key"]] = DONT_KNOW if value is None else value
-    prof = doc.get("profile") or {}
+    st.session_state.p_sig = None  # the toets outcome is (re)applied by sync_profile()
+
+
+def apply_profile(prof: dict | None) -> None:
+    """Put a toets outcome (from the toets page or the case) into the classification widgets."""
+    prof = prof or {}
     st.session_state.use_toets = bool(prof)
-    st.session_state.p_krit = prof.get("proceskritikaliteit", "onbekend")
-    st.session_state.p_V = prof.get("V", "onbekend")
+    st.session_state.p_krit = prof.get("proceskritikaliteit") or "onbekend"
+    st.session_state.p_V = prof.get("V") or "onbekend"
     for k in "BI":
         st.session_state[f"p_{k}"] = DONT_KNOW if prof.get(k) is None else prof[k]
+
+
+def sync_profile() -> tuple[str, dict | None]:
+    """Which toets outcome feeds this page: your own toets once you did one, else the case's.
+
+    Re-applied only when that outcome changes, so values set by hand stay until then.
+    """
+    ss = st.session_state
+    mine = ss.get("toets_profile") if ss.get("toets_touched") else None
+    if mine:
+        ss.setdefault("p_source", MINE)
+    source = ss.get("p_source", CASE) if mine else CASE
+    src = mine if source == MINE else linking.normalize(cases[ss.case].get("profile"))
+    sig = repr((source, src, ss.case))
+    if ss.get("p_sig") != sig:
+        apply_profile(src)
+        ss.p_sig = sig
+    return source, src
 
 
 def current_profile() -> dict | None:
@@ -118,10 +144,12 @@ def plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+state.keep()
 st.set_page_config(page_title="Inkooptafel", layout="wide", initial_sidebar_state="expanded")
 if "case" not in st.session_state:
     st.session_state.case = next(iter(cases))
     load_case()
+source, source_profile = sync_profile()
 
 with st.sidebar:
     st.selectbox("Demo case", list(cases), key="case", on_change=load_case,
@@ -137,6 +165,15 @@ left, right = st.columns([1, 1.5], gap="large")
 with left:
     with st.container(border=True):
         st.markdown("**Classification**")
+        if st.session_state.get("toets_touched") and st.session_state.get("toets_profile"):
+            st.radio("Toets outcome from", [MINE, CASE], key="p_source", horizontal=True,
+                     format_func=SOURCE_LABEL.get,
+                     help="Your own answers on the Classificatietoets page, or the outcome assumed for "
+                          "this demo case.")
+        else:
+            st.caption("Using the toets outcome assumed for this demo case.")
+            st.page_link("pages/1_Classificatietoets.py", label="Run your own toets",
+                         icon=":material/checklist:")
         st.toggle("Use the toets outcome", key="use_toets",
                   help="The outcome of the classificatietoets for the process this system supports. "
                        "It sets the SEAL level per objective through the rules in rules.yaml.")
@@ -148,6 +185,12 @@ with left:
                          format_func=lambda v: "Unknown" if v == DONT_KNOW else f"{v} of 5")
             c2.selectbox("Integrity (I)", SCORES, key="p_I",
                          format_func=lambda v: "Unknown" if v == DONT_KNOW else f"{v} of 5")
+            hand = linking.overrides(current_profile(), source_profile)
+            if hand:
+                was = ", ".join(f"{k if len(k) == 1 else 'criticality'} (was {v})" for k, v in hand.items())
+                st.caption(f":orange[:material/edit: Set by hand: {was}]")
+                st.button(f"Reset to {SOURCE_LABEL[source].lower()}", on_click=apply_profile,
+                          args=(source_profile,), icon=":material/undo:")
         supplier = st.session_state.leverancier_beheert_dienst
         pre = {"seal": st.session_state.seal, "profile": current_profile(),
                "scope": {"leverancier_beheert_dienst": None if supplier == DONT_KNOW else supplier}}
@@ -179,8 +222,8 @@ with left:
             for i, sov in enumerate(OBJECTIVES):
                 cols[i % 2].selectbox(
                     selectie.SOV_NAMES[sov], [SAME, *SEALS], key=f"obj_{sov}",
-                    format_func=lambda v, s=sov: v if v != SAME else (
-                        f"From toets ({derived[s]})" if s in derived else f"Same ({st.session_state.seal})"))
+                    format_func=lambda v, s=sov, overall=st.session_state.seal: v if v != SAME else (
+                        f"From toets ({derived[s]})" if s in derived else f"Same ({overall})"))
         for q in questions:
             if q.get("section") == "The purchase":
                 question(q)
@@ -198,8 +241,15 @@ objectives = {**derived, **manual}
 doc = {"name": st.session_state.case, "seal": seal, "objectives": objectives, "scope": scope}
 selected, open_, left_out = selectie.select(doc, library)
 
+st.session_state.link_inputs = {
+    "case": st.session_state.case, "seal": seal, "scope": scope, "manual": manual,
+    "profile": current_profile(), "source": source, "source_profile": source_profile,
+}
+
 with right:
     st.subheader(f"{plural(len(selected), 'requirement')} for your tender")
+    st.page_link("pages/2_How_it_links.py", label="See how the toets leads to these requirements",
+                 icon=":material/account_tree:")
 
     if open_:
         flags = list(dict.fromkeys(flag for _, flag in open_))
