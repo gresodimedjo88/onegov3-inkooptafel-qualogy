@@ -59,3 +59,23 @@ questions:
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
+
+  - key: cbw_entiteit
+    short: Valt onder de Cbw
+    section: Wettelijk kader
+    label: Valt jouw organisatie onder de Cyberbeveiligingswet (Cbw)?
+    help: "Als essentiële of belangrijke entiteit. Twijfel je? Vraag het je CISO of informatiebeveiliger."
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: doorgifte_buiten_eer
+    short: Gegevens buiten de EER
+    section: Wettelijk kader
+    label: Kunnen persoonsgegevens buiten de EER terechtkomen?
+    help: "Bijvoorbeeld opslag, beheer of ondersteuning op afstand door de leverancier of zijn onderaannemers buiten de Europese Economische Ruimte."
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}

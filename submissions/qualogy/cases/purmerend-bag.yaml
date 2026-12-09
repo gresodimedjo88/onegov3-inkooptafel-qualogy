@@ -18,3 +18,7 @@ scope:
   hooggerubriceerd: false
   gedeeld_gebruik: true
   ai: false
+  # Legal context (our assumption): a municipality falls under the Cbw. Whether data can
+  # leave the EEA is not in the notice, so it stays unknown.
+  cbw_entiteit: true
+  doorgifte_buiten_eer: null
