@@ -91,7 +91,8 @@ export function uitvoerVariabelen(c) {
           "vertrouwelijkheid_bepaald_door", "leveranciersafhankelijk",
           ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).map((k) => "seal_sov_" + k),
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
-          ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id)];
+          ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
+          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant)];
 }
 
 // Splits de eisen naar status. Geeft {in, open, uit} met per eis {eis, reden}.
@@ -114,7 +115,10 @@ export function uitleg(c, res, e, status, reden) {
     return e.floor ? "Wettelijke verplichting; geldt op elk niveau."
       : "Hoort bij niveau " + [...new Set(actief)].map((n) => c.niveaus[n]).join("/") + " en past bij je antwoorden.";
   }
-  if (status === "open") return "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
+  if (status === "open") {
+    return afgeleid(c, reden) ? "Hangt af van de classificatietoets (" + vraag(c, reden).short + "), die nog niet is ingevuld. Vul de toets in bij stap 1."
+      : "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
+  }
   if (reden === "niveau") {
     const voor = e.sov.length ? " voor " + e.sov.map((k) => c.onderwerpen[k].replace(/^./, (x) => x.toLowerCase())).join(" en ") : "";
     return "Niet nodig op niveau " + niveauNaam(c, actief[0]) + voor + ": deze eis hoort bij " +
@@ -123,7 +127,19 @@ export function uitleg(c, res, e, status, reden) {
   return e.why_not[reden] || "Past niet bij je antwoord op \"" + vraag(c, reden).label + "\".";
 }
 
-export function vraag(c, key) { return c.vragen.find((q) => q.key === key) || { label: key, short: key }; }
+export function vraag(c, key) {
+  return c.vragen.find((q) => q.key === key) || afgeleid(c, key) || { label: key, short: key };
+}
+
+// Een feit dat niet gevraagd wordt maar uit de classificatietoets volgt (B hoog, I hoog).
+export function afgeleid(c, key) { return c.afgeleid.find((a) => a.key === key); }
+
+// De onderbouwing bij een eis: waarom, hoe je het toetst, en wat al elders geregeld is.
+export function details(e) {
+  return [e.rationale && ["Waarom", e.rationale], e.toetsing && ["Zo toets je het", e.toetsing],
+          e.gedekt_door && ["Al geregeld in", e.gedekt_door], e.geldig_vanaf && ["Verplicht vanaf", e.geldig_vanaf],
+          e.marktimpact === "hoog" && ["Markt", "Deze eis sluit veel aanbieders uit; toets hem met een marktconsultatie."]].filter(Boolean);
+}
 
 export function bron(e) { return e.source_name + (e.article ? " " + e.article : ""); }
 
@@ -169,13 +185,16 @@ export function markdown(c, s, res, g) {
   const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
   for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
-  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._";
+  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._" +
+    (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");
   L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
   L.push("", "## 2. Gunningscriteria (" + gun.length + ")", ...gun.map(regel));
   L.push("", "## 3. Nog te beantwoorden (" + g.open.length + ")",
     ...g.open.map((x) => "- " + x.eis.title + ": " + vraag(c, x.reden).label));
   L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
     ...g.uit.map((x) => "- **" + x.eis.title + "**: " + uitleg(c, res, x.eis, "weggelaten", x.reden)));
+  L.push("", "## 5. Controles op de eisenset (aanbestedingsrecht)",
+    ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bron(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
   return L.join("\n");
 }

@@ -9,12 +9,12 @@ const main = document.getElementById("inhoud");
 const PRAKTIJK = [
   ["Harde soevereiniteitseisen", "Bewust geen: beleid en techniek zijn volgens de publicatie nog niet volwassen. Alleen wensen en kaders.",
    "SEAL-3 als minimum voor data, juridisch, operationeel en beveiliging, plus een gunningscriterium voor wie verder gaat."],
-  ["Exit en transitie", "Niet beschreven.", "Knock-out: gegevens terug bij exit in een open formaat (Handreiking exit)."],
+  ["Exit en transitie", "Niet beschreven.", "Knock-out: exitplan, gegevens terug in een open formaat en een exittest (EXIT-PLAN, EXIT-GEGEVENS-TERUG, EXIT-TEST)."],
   ["Terug uit de hyperscaler", "Wens: de leverancier moet cloud- en SaaS-applicaties kunnen terugverhuizen.",
-   "Toetsbare eis met afgesproken termijn en kosten (Handreikingen ICT-sourcing)."],
+   "Toetsbare eis met afgesproken termijn en kosten (OPS-REPATRIATIE, Handreikingen ICT-sourcing)."],
   ["Gevoelige informatie", "On-premise soevereine hosting in het datacenter van de leverancier.",
-   "Uitkomstgericht in plaats van technologie: sleutelbeheer bij de opdrachtgever en beheer vanuit de EU."],
-  ["AI", "Innovatie in de scope, niet gespecificeerd.", "Open vraag aan de inkoper: geen AI-training op gegevens als AI wordt gebruikt."],
+   "Uitkomstgericht in plaats van technologie: sleutelbeheer bij de opdrachtgever en beheer vanuit de EU (DATA-EIGEN-SLEUTELS, OPS-EU-BEHEER)."],
+  ["AI", "Innovatie in de scope, niet gespecificeerd.", "Open vraag aan de inkoper: komt er AI in? Dan volgen de AI-verordening en geen AI-training op de gegevens."],
 ];
 const STATUS = { opgenomen: ["in", "In bestek"], open: ["open", "Te doen"], weggelaten: ["out", "Niet nodig"] };
 

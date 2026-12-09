@@ -1,6 +1,6 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
-import { bereken, bewaar, caseStaat, download, fout, groepeer, h, inhoud, KEYS, mailto, markdown, niveauNaam,
-         toetsStaat, uitleg, uitvoerVariabelen, vraag, wizardInvoer, wizardStaat, bron } from "./common.js";
+import { afgeleid, bereken, bewaar, bron, caseStaat, details, download, fout, groepeer, h, inhoud, KEYS, mailto, markdown,
+         niveauNaam, toetsStaat, uitleg, uitvoerVariabelen, vraag, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -10,6 +10,16 @@ let teller = 0;
 
 const STAPPEN = ["Niveau", "Wat koop je in?", "Jouw eisenset", "Export"];
 const SECTIES = [...new Set(c.vragen.map((q) => q.section))];
+
+// Alleen vragen die de eisenset nog kunnen veranderen (OpenFisca: vraag_<key>_relevant).
+// Zolang er nog niet gerekend is, telt elke vraag mee.
+const relevant = (q) => !res || res[q.relevant];
+// De thema's met minstens één relevante vraag; het huidige thema blijft staan tot je verder gaat.
+function secties() {
+  const huidig = SECTIES[s.pagina];
+  return SECTIES.filter((x) => x === huidig || c.vragen.some((q) => q.section === x && relevant(q)));
+}
+const pagina = (sectie) => Math.max(0, SECTIES.indexOf(sectie));
 const KORT = [
   { key: "pk", label: "Hoe belangrijk is het proces?", opties: [["ondersteunend", "Ondersteunend"], ["kern", "Kern"], ["kritiek", "Kritiek"]] },
   { key: "b", label: "Hoe erg is een dag uitval?", opties: [["laag", "Op te vangen"], ["hoog", "Direct merkbaar"]] },
@@ -135,17 +145,26 @@ function stap1() {
 
 function stap2() {
   const sectie = SECTIES[s.pagina] ?? SECTIES[0];
-  const qs = c.vragen.filter((q) => q.section === sectie);
-  const eerste = c.vragen.indexOf(qs[0]) + 1;
+  const lijst = secties();
+  const alle = c.vragen.filter((q) => q.section === sectie);
+  const qs = s.alleVragen ? alle : alle.filter(relevant);
+  const overgeslagen = alle.length - alle.filter(relevant).length;
   const g = res ? groepeer(c, res) : null;
   return h("section", { class: "kaart groot" },
     h("div", { style: "display:flex;flex-direction:column;gap:6px" },
-      h("span", { class: "stapnr" }, "Stap 2 van 4 · " + sectie + " · vraag " + eerste + "–" + (eerste + qs.length - 1) + " van " + c.vragen.length),
-      h("h1", {}, "Wat koop je in?")),
+      h("span", { class: "stapnr" }, "Stap 2 van 4 · thema " + (lijst.indexOf(sectie) + 1) + " van " + lijst.length),
+      h("h1", {}, sectie)),
+    !qs.length && h("p", {}, "Geen vragen meer in dit thema: je antwoorden tot nu toe maken ze overbodig."),
     qs.map((q) => h("fieldset", {}, h("legend", {}, q.label), h("div", { class: "pillen", role: "radiogroup" },
       q.options.map((o) => pil(s.scope[q.key], o.naam, o.label, () => zet({ scope: { ...s.scope, [q.key]: o.naam } }))),
       q.unknown && pil(s.scope[q.key], "onbekend", "Weet ik niet", () => zet({ scope: { ...s.scope, [q.key]: "onbekend" } }))),
-      q.help && h("span", { class: "hulp" }, q.help))),
+      q.help && h("span", { class: "hulp" }, q.help),
+      !relevant(q) && h("span", { class: "hulp" }, "Verandert je eisenset niet meer, door je andere antwoorden."))),
+    overgeslagen > 0 && h("span", { class: "hulp" },
+      (s.alleVragen ? "Ook getoond: " : "Overgeslagen: ") + overgeslagen + (overgeslagen === 1 ? " vraag die" : " vragen die") +
+      " je eisenset niet meer verander" + (overgeslagen === 1 ? "t" : "en") + ". ",
+      h("button", { type: "button", class: "linkknop", onclick: () => zet({ alleVragen: !s.alleVragen }, false) },
+        (s.alleVragen ? "Verberg " : "Toon ") + (overgeslagen === 1 ? "hem" : "ze") + (s.alleVragen ? "" : " toch"))),
     h("div", { class: "teller", "aria-live": "polite" }, g
       ? ["Tot nu toe: ", h("strong", {}, g.in.length), " in je bestek · ", h("strong", {}, g.open.length), " te doen · ", h("strong", {}, g.uit.length), " niet nodig"]
       : "Rekenen…"));
@@ -178,15 +197,18 @@ function stap3() {
     const body = tab === "in" ? eis.text : uitleg(c, res, eis, status, reden);
     const meta = tab === "in" ? "Bron: " + bron(eis) + " · " + uitleg(c, res, eis, status, reden)
       : tab === "out" ? "Komt mee in de verantwoording van je export." : "Bron: " + bron(eis);
-    const pagina = tab === "open" ? SECTIES.indexOf(vraag(c, reden).section) : 0;
+    const naarToets = tab === "open" && afgeleid(c, reden);
+    const beantwoord = naarToets ? { stap: 1, verfijn: true, tab: null, open: null }
+      : { stap: 2, pagina: pagina(vraag(c, reden).section), tab: null, open: null };
     return h("div", { class: "item" },
       h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : eis.id }, false) },
         h("span", { class: "badge " + cls }, badge), h("strong", {}, eis.title),
         w && h("span", { class: "badge onderbouw" }, "Onderbouw"), h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
       open && h("div", { class: "body" }, h("span", {}, body), h("span", { class: "meta" }, meta),
+        tab === "in" && details(eis).map(([k, v]) => h("span", { class: "meta" }, h("strong", {}, k + ": "), v)),
         w && h("span", { class: "waarschuwing" }, w),
         tab === "open" && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
-          onclick: () => zet({ stap: 2, pagina, tab: null, open: null }, false) }, "Beantwoord nu")));
+          onclick: () => zet(beantwoord, false) }, naarToets ? "Naar de toets" : "Beantwoord nu")));
   });
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
@@ -200,7 +222,8 @@ function stap3() {
 function document_(g) {
   const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
-  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: " + bron(x.eis) + "."));
+  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: " + bron(x.eis) + "."),
+    x.eis.toetsing && [h("br"), "Toetsing: " + x.eis.toetsing]);
   const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
   return h("div", { class: "document", id: "document" },
     h("strong", { class: "titel" }, "PvE-fragment digitale autonomie · " + caseNaam),
@@ -211,6 +234,8 @@ function document_(g) {
     h("span", {}, "3. Nog te beantwoorden: " + g.open.length), h("ul", {}, g.open.map((x) => h("li", {}, x.eis.title + ": " + vraag(c, x.reden).label))),
     h("span", {}, "4. Verantwoording weggelaten eisen: " + g.uit.length),
     h("ul", {}, g.uit.map((x) => h("li", {}, h("strong", {}, x.eis.title), ": " + uitleg(c, res, x.eis, "weggelaten", x.reden)))),
+    h("span", {}, "5. Controles op de eisenset (aanbestedingsrecht): " + c.controles.length),
+    h("ul", {}, c.controles.map((k) => h("li", {}, h("strong", {}, k.title || k.id), ": " + k.text))),
     h("span", { class: "klein" }, "Advies aan de inkoper, geen juridische conclusie."));
 }
 
@@ -233,11 +258,16 @@ function stap4() {
 
 function navigatie() {
   if (s.stap === 0) return "";
-  const terug = () => (s.stap === 2 && s.pagina > 0) ? zet({ pagina: s.pagina - 1 }, false)
-    : zet({ stap: Math.max(0, s.stap - 1), pagina: s.stap === 3 ? SECTIES.length - 1 : 0 }, false);
-  const verder = () => (s.stap === 2 && s.pagina < SECTIES.length - 1) ? zet({ pagina: s.pagina + 1 }, false)
-    : zet({ stap: Math.min(4, s.stap + 1), pagina: 0, tab: null, open: null }, false);
-  const label = s.stap === 1 ? "Volgende: wat koop je in? ›" : s.stap === 2 ? (s.pagina < SECTIES.length - 1 ? "Volgende vragen ›" : "Bekijk je eisenset ›") : "Naar export ›";
+  // Bladeren gaat langs de thema's die nog relevante vragen hebben.
+  const lijst = secties();
+  const i = lijst.indexOf(SECTIES[s.pagina]);
+  const vorige = s.stap === 2 && i > 0 ? lijst[i - 1] : null;
+  const volgende = s.stap === 2 && i < lijst.length - 1 ? lijst[i + 1] : null;
+  const terug = () => vorige ? zet({ pagina: pagina(vorige) }, false)
+    : zet({ stap: Math.max(0, s.stap - 1), pagina: s.stap === 3 ? pagina(lijst[lijst.length - 1]) : 0 }, false);
+  const verder = () => volgende ? zet({ pagina: pagina(volgende) }, false)
+    : zet({ stap: Math.min(4, s.stap + 1), pagina: pagina(lijst[0]), tab: null, open: null }, false);
+  const label = s.stap === 1 ? "Volgende: wat koop je in? ›" : s.stap === 2 ? (volgende ? "Volgende: " + volgende.toLowerCase() + " ›" : "Bekijk je eisenset ›") : "Naar export ›";
   return h("div", { class: "nav" },
     h("button", { type: "button", class: "knop wit", onclick: terug }, "‹ Vorige"),
     s.stap < 4 && h("button", { type: "button", class: "knop", onclick: verder }, label));
