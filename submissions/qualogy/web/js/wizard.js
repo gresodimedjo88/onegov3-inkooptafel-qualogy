@@ -1,9 +1,9 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
 // Vier stappen zoals in de procesflow: 0 behoeftestelling, 1 SEAL bepalen, 2 engine, 3 eisenpakket.
 // Elke stap is één scherm; de onderdelen in het navigatiepaneel springen naar een blok op dat scherm.
-import { afgeleid, assen, bereken, beslisspoor, besluitTekst, bewaar, bronLink, caseNaam, caseStaat, CONFLICT_TYPE, conflictOpen, conflictVraag,
-         datum, details, download, fout, FUNCTIONEEL, groepeer, h, inhoud, KEYS, link, mailto, markdown, niveauNaam, pakket, route,
-         sealRegels, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wegingen, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
+import { afgeleid, assen, behoefteVraag, bereken, beslisspoor, besluitTekst, bewaar, bronLink, caseNaam, caseStaat, CONFLICT_TYPE, conflictOpen, conflictVraag,
+         datum, details, download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown, niveauNaam, pakket, route,
+         sealRegels, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wegingen, wetLink, wetUitleg, wizardInvoer, wizardStaat, zichtbaar } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -21,8 +21,8 @@ if (s.flow !== 2) s = { ...s, flow: 2, stap: { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 
 const FASEN = [
   { nr: 0, titel: "Behoeftestelling", schermen: [S.BEHOEFTE],
     input: "Antwoorden van de inkoper, de business, de FG en de architect.",
-    wat: "Elk antwoord zet een vlag: ja, nee of onbekend. Onbekend blijft onbekend en komt terug als nog te bepalen. Vragen die de uitkomst niet meer kunnen veranderen, klapt de tool in.",
-    output: "Vlaggen voor de engine, en de functionele behoefte voor bovenaan het pakket.",
+    wat: "Elk antwoord zet een vlag. Onbekend blijft onbekend en komt terug als nog te bepalen. Vervolgvragen, en vragen die door eerdere antwoorden niet meer uitmaken, verbergt de tool.",
+    output: "Vlaggen en afgeleide vlaggen (drempels, persoonsgegevens), en de functionele behoefte voor bovenaan het pakket.",
     waarom: "De vlaggen bepalen welke wetten, eisen en conflicten gelden." },
   { nr: 1, titel: "SEAL bepalen", schermen: [S.SEAL],
     input: "De classificatie van het proces, en de vlaggen uit stap 0 als voorstel voor de DACC-matrix.",
@@ -43,16 +43,25 @@ const FASEN = [
 const fase = (stap) => FASEN.find((f) => f.schermen.includes(stap)) || FASEN[0];
 const stapnr = (stap, ...extra) => h("span", { class: "stapnr" }, ["Stap " + fase(stap).nr, fase(stap).titel, ...extra].join(" · "));
 
-const JURIDISCH = "Wettelijk kader";
-const SECTIES = [...new Set(c.vragen.map((q) => q.section))];
-const blokId = (sec) => "blok-0-" + SECTIES.indexOf(sec);
+// De vragen van stap 0 per groep, zoals in de procesflow (behoefte.yaml).
+const GROEPEN = Object.entries(c.behoefte.groepen).map(([nr, titel]) => ({ nr, titel, vragen: c.behoefte.vragen.filter((q) => q.nr.split(".")[0] === nr) }));
 
-// Alleen vragen die de uitkomst nog kunnen veranderen (OpenFisca: vraag_<key>_relevant).
-// Zolang er nog niet gerekend is, telt elke vraag mee.
-const relevant = (q) => !res || res[q.relevant];
+// Doet een vraag er nog toe (OpenFisca: vraag_<key>_relevant)? Zolang er nog niet gerekend is: ja.
+const relevant = (q) => !q.relevant || !res || res[q.relevant];
+const beantwoord = (q) => q.type === "bedrag" ? [s.scope.contractwaarde, s.scope.looptijd_jaren].some((x) => x !== undefined && x !== null && x !== "")
+  : q.type === "tekst" ? !!((s.functioneel || {})[q.key] || "").trim() : !!s.scope[q.key] && s.scope[q.key] !== "onbekend";
+// Verborgen: een vervolgvraag zonder het juiste antwoord op de hoofdvraag, of een open vraag die door eerdere antwoorden
+// niet meer uitmaakt. Een beantwoorde vraag blijft staan, zodat je hem kunt wijzigen.
+const verborgen = (q) => !zichtbaar(q, s.scope) || (!relevant(q) && !beantwoord(q));
 
-// Naar het scherm en het blok waar een vraag staat.
-const naarVraag = (key) => afgeleid(c, key) ? { stap: S.SEAL, anker: "blok-1a" } : { stap: S.BEHOEFTE, anker: "vraag-" + key };
+// Naar het scherm en het blok waar de vraag staat die een feit zet; is die nog verborgen, dan naar de hoofdvraag.
+function naarVraag(key) {
+  if (afgeleid(c, key)) return { stap: S.SEAL, anker: "blok-1a" };
+  const q = behoefteVraag(c, c.vragen.find((f) => f.key === key)?.vraag || key);
+  if (!q) return { stap: S.BEHOEFTE };
+  const hoofd = !zichtbaar(q, s.scope) && Object.keys(q.als)[0];
+  return { stap: S.BEHOEFTE, anker: "vraag-" + (hoofd || q.key) };
+}
 const KORT = [
   { key: "pk", label: "Hoe belangrijk is het proces?", opties: [["ondersteunend", "Ondersteunend"], ["kern", "Kern"], ["kritiek", "Kritiek"]] },
   { key: "b", label: "Hoe erg is een dag uitval?", opties: [["laag", "Op te vangen"], ["hoog", "Direct merkbaar"]] },
@@ -65,13 +74,11 @@ const LAAG = { wet: "Wet (ondergrens)", contractvoorwaarden: "Contractvoorwaarde
 // Waar het scherm na een klik in het paneel naartoe scrolt, en welk onderdeel daar actief is.
 let scrollDoel = null;
 const actief = {};
-// Ingeklapte blokken ("doet er nu niet toe") die de inkoper heeft opengeklapt.
-const openBlokken = new Set();
 
 async function herbereken() {
   const nr = ++teller;
   try {
-    const r = await bereken({ i: wizardInvoer(s, toetsStaat()) }, uitvoerVariabelen(c));
+    const r = await bereken({ i: wizardInvoer(c, s, toetsStaat()) }, uitvoerVariabelen(c));
     if (nr !== teller) return;
     res = r.i;
     fouten = null;
@@ -125,8 +132,8 @@ function kortToets() {
 // Een korte uitkomst per stap, onder de titel in het paneel.
 function samenvatting(f, g) {
   if (f.nr === 0) {
-    const onbekend = c.vragen.filter((q) => relevant(q) && (s.scope[q.key] ?? "onbekend") === "onbekend").length;
-    return onbekend ? onbekend + "× “Weet ik niet”" : "Alle vragen beantwoord";
+    const onbekend = c.behoefte.vragen.filter((q) => q.type === "keuze" && !verborgen(q) && !beantwoord(q)).length;
+    return onbekend ? onbekend + " vragen nog onbekend" : "Alle vragen beantwoord";
   }
   if (!res) return "";
   if (f.nr === 1) return niveauNaam(c, res.seal_gebruikt) + (res.seal_herkomst === "vastgelegd" ? "" : " · " + res.seal_herkomst);
@@ -143,8 +150,8 @@ function subItem(stap, label, anker, aantal) {
 
 function subnav(f, g) {
   if (f.nr === 0) {
-    return h("ol", { class: "sub" }, subItem(S.BEHOEFTE, "Functionele behoefte", "blok-functioneel"),
-      SECTIES.map((sec) => subItem(S.BEHOEFTE, sec, blokId(sec))));
+    return h("ol", { class: "sub" }, GROEPEN.map((x) => subItem(S.BEHOEFTE, x.nr + ". " + x.titel, "groep-" + x.nr)),
+      subItem(S.BEHOEFTE, "Vlaggen", "blok-vlaggen"));
   }
   if (f.nr === 1) {
     return h("ol", { class: "sub" }, [["blok-1a", "1a Classificatie"], ["blok-1b", "1b DACC-matrix"], ["blok-1c", "1c Vastleggen"], ["blok-1d", "1d Minimum per SOV"]]
@@ -201,47 +208,68 @@ function start() {
 
 // --- Stap 0: behoeftestelling -----------------------------------------------
 
-function vraagVeld(q) {
-  return h("fieldset", { id: "vraag-" + q.key }, h("legend", {}, q.label), h("div", { class: "pillen", role: "radiogroup" },
-    q.options.map((o) => pil(s.scope[q.key], o.naam, o.label, () => zet({ scope: { ...s.scope, [q.key]: o.naam } }))),
-    q.unknown && pil(s.scope[q.key], "onbekend", "Weet ik niet", () => zet({ scope: { ...s.scope, [q.key]: "onbekend" } }))),
-    q.help && h("span", { class: "hulp" }, q.help),
-    !relevant(q) && h("span", { class: "hulp" }, "Verandert de uitkomst niet meer, door je andere antwoorden."));
+const geld = (n) => "€ " + Number(n).toLocaleString("nl-NL");
+const JN = { ja: "ja", nee: "nee", onbekend: "nog onbekend" };
+
+// Het antwoordveld bij een vraag: keuzes, vrije tekst of bedrag en looptijd.
+function antwoordVeld(q) {
+  if (q.type === "tekst") {
+    const f = s.functioneel || {};
+    return h("textarea", { rows: 2, "aria-labelledby": "vraag-" + q.key + "-tekst",
+      onchange: (e) => zet({ functioneel: { ...f, [q.key]: e.target.value } }, false) }, f[q.key] || "");
+  }
+  if (q.type === "bedrag") {
+    const veld = (k, label, stap) => h("label", { class: "bedrag-veld" }, h("span", {}, label),
+      h("input", { type: "number", min: 0, step: stap, value: s.scope[k] ?? "", inputmode: "decimal",
+        onchange: (e) => zet({ scope: { ...s.scope, [k]: e.target.value === "" ? null : Number(e.target.value) } }) }));
+    return [h("div", { class: "bedrag" }, veld("contractwaarde", "Contractwaarde in euro", 1000), veld("looptijd_jaren", "Looptijd in jaren", 0.5)),
+      res && h("span", { class: "hulp" }, "Europese drempel: " + JN[res.boven_europese_drempel] + " · FSR-drempel: " + JN[res.raming_boven_fsr] +
+        " · langer dan " + "4 jaar: " + JN[res.langlopend] + (s.scope.contractwaarde ? " (" + geld(s.scope.contractwaarde) + ")" : ""))];
+  }
+  const kies = (w) => zet({ scope: { ...s.scope, [q.key]: s.scope[q.key] === w ? undefined : w } });
+  return h("div", { class: "pillen", role: "radiogroup", "aria-labelledby": "vraag-" + q.key + "-tekst" },
+    q.options.map((o) => pil(s.scope[q.key], o.naam, o.label, () => kies(o.naam))),
+    q.onbekend && pil(s.scope[q.key], "onbekend", "onbekend", () => kies("onbekend")));
 }
 
-// Een thema: de vragen die ertoe doen, en ingeklapt de vragen die de uitkomst niet meer veranderen.
-function themaBlok(sec) {
-  const id = blokId(sec);
-  const alle = c.vragen.filter((q) => q.section === sec);
-  const wel = alle.filter(relevant), niet = alle.filter((q) => !relevant(q));
-  if (scrollDoel && niet.some((q) => "vraag-" + q.key === scrollDoel)) openBlokken.add(id);
-  return blok(id, sec,
-    !wel.length && h("p", { class: "hulp" }, "Geen vragen meer hier: je antwoorden tot nu toe maken ze overbodig."),
-    wel.map(vraagVeld),
-    niet.length > 0 && h("details", { class: "ingeklapt", open: openBlokken.has(id) ? true : null,
-      ontoggle: (e) => { if (e.target.open) openBlokken.add(id); else openBlokken.delete(id); } },
-      h("summary", {}, niet.length + (niet.length === 1 ? " vraag doet" : " vragen doen") + " er nu niet toe"),
-      h("div", { class: "ingeklapt-inhoud" }, niet.map(vraagVeld))));
+// Eén vraag als rij: nummer, vraag met antwoord, en wie het weet met de vlag die hij zet.
+function vraagRij(q) {
+  const t = s.toelichting || {};
+  return h("div", { class: "vraagrij", id: "vraag-" + q.key },
+    h("span", { class: "nr" }, q.nr),
+    h("div", { class: "vraag" },
+      h("span", { id: "vraag-" + q.key + "-tekst", class: "vraagtekst" }, q.label),
+      q.hint && h("span", { class: "hulp" }, q.hint),
+      antwoordVeld(q),
+      q.toelichting && h("input", { type: "text", class: "toelichting", placeholder: q.toelichting, "aria-label": q.toelichting + " bij " + q.nr,
+        value: t[q.key] || "", onchange: (e) => zet({ toelichting: { ...t, [q.key]: e.target.value } }, false) }),
+      !relevant(q) && h("span", { class: "hulp stil" }, "Verandert de uitkomst niet meer, door je andere antwoorden.")),
+    h("div", { class: "zij" },
+      h("span", { class: "wie" }, q.wie),
+      q.feiten ? h("span", { class: "vlagnaam" }, "vlag: " + q.feiten.join(", ")) : h("span", { class: "wie" }, "geen vlag, functionele waarde"),
+      q.extra && h("span", { class: "wie" }, "niet in de procesflow, wel nodig voor een eis")));
 }
 
-function functioneelBlok() {
-  const f = s.functioneel || {};
-  return blok("blok-functioneel", "Functionele behoefte",
-    h("p", { class: "hulp" }, "Wat moet de oplossing doen? Dit komt bovenaan je eisenpakket als functionele eisen. Het stuurt geen wetten, eisen of conflicten aan."),
-    FUNCTIONEEL.map((x) => h("label", { class: "besluit-veld", style: "max-width:none" },
-      h("span", {}, h("strong", {}, x.nr + " "), x.label),
-      h("textarea", { rows: 2, onchange: (e) => zet({ functioneel: { ...f, [x.key]: e.target.value } }, false) }, f[x.key] || ""))));
+function groepBlok(x) {
+  const zicht = x.vragen.filter((q) => !verborgen(q));
+  const weg = x.vragen.length - zicht.length;
+  return h("section", { class: "groep-blok", id: "groep-" + x.nr, "aria-labelledby": "groep-" + x.nr + "-kop" },
+    h("h2", { id: "groep-" + x.nr + "-kop" }, x.nr + ". " + x.titel),
+    h("div", { class: "groep" }, zicht.map(vraagRij),
+      weg > 0 && h("span", { class: "hulp verborgen-noot" }, weg === 1 ? "1 vervolgvraag is verborgen: die doet er nu niet toe."
+        : weg + " vervolgvragen zijn verborgen: die doen er nu niet toe.")));
 }
 
-// Wat de engine nu weet: per vraag ja, nee, een waarde of nog onbekend.
+// Wat de engine nu ziet: de vlaggen zoals OpenFisca ze uit de antwoorden afleidt.
 function vlaggen() {
-  return h("div", { class: "vlaggen-paneel", "aria-live": "polite" },
-    h("strong", {}, "Vlaggen die de engine nu ziet"),
-    h("div", { class: "vlaggen" }, c.vragen.map((q) => {
-      const a = s.scope[q.key] ?? "onbekend";
-      const cls = a === "onbekend" ? "onbekend" : a === "nee" ? "nee" : "ja";
-      return h("span", { class: "vlag " + cls + (relevant(q) ? "" : " stil"), title: q.label },
-        q.key + (a === "onbekend" ? " ?" : a === "nee" ? " nee" : a === "ja" ? "" : " = " + a));
+  const lijst = [...c.vragen.map((q) => q.key), "boven_europese_drempel"];
+  return h("section", { class: "vlaggen-paneel", id: "blok-vlaggen", "aria-live": "polite" },
+    h("h2", {}, "Vlaggen die de engine nu ziet"),
+    !res ? h("span", { class: "laden" }, "Rekenen…") : h("div", { class: "vlaggen" }, lijst.map((k) => {
+      const a = res[k] ?? "onbekend";
+      const stil = k in res && res["vraag_" + k + "_relevant"] === false;
+      return h("span", { class: "vlag " + (a === "onbekend" ? "onbekend" : a === "nee" ? "nee" : "ja") + (stil ? " stil" : ""), title: vraag(c, k).label },
+        k + " = " + a);
     })),
     h("span", { class: "hulp" }, "Groen: ja of een waarde · grijs: nee · geel: nog onbekend · doorgestreept: doet er nu niet toe."));
 }
@@ -250,8 +278,7 @@ function behoefte() {
   const g = res ? groepeer(c, res) : null;
   return h("section", { class: "kaart groot" },
     kop(S.BEHOEFTE, "Wat koop je in?"),
-    functioneelBlok(),
-    SECTIES.map(themaBlok),
+    GROEPEN.map(groepBlok),
     vlaggen(),
     h("div", { class: "teller", "aria-live": "polite" }, g
       ? ["Tot nu toe: ", h("strong", {}, g.in.length), " in je bestek · ", h("strong", {}, g.open.length), " te doen · ", h("strong", {}, g.uit.length), " niet nodig"]
@@ -676,7 +703,7 @@ function pakketScherm() {
   const render_ = {
     "blok-3f": (x) => x.items.length ? h("div", { class: "lijst" }, x.items.map((fx) => h("div", { class: "item" }, h("div", { class: "body" },
         h("span", {}, h("span", { class: "badge gunning" }, fx.id), " ", h("strong", {}, fx.titel)), h("span", {}, fx.tekst)))))
-      : h("p", { class: "hulp" }, "Nog niet ingevuld. ", h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.BEHOEFTE, anker: "blok-functioneel" }) }, "Vul de functionele behoefte in")),
+      : h("p", { class: "hulp" }, "Nog niet ingevuld. ", h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.BEHOEFTE, anker: "groep-1" }) }, "Vul de functionele behoefte in")),
     "blok-3c": (x) => [blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door."),
       x.items.length ? h("div", { class: "lijst" }, x.items.map((k) => h("div", { class: "item" }, h("div", { class: "body" },
         h("span", {}, h("span", { class: "badge conflict-" + k.type }, CONFLICT_TYPE[k.type][0]), " ", h("strong", {}, k.id + " " + k.titel)),

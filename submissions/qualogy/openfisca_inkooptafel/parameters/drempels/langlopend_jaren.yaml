@@ -1,0 +1,7 @@
+description: Een contract is langlopend als het inclusief opties en verlengingen langer duurt dan dit aantal jaren
+values:
+  2024-01-01:
+    value: 4
+metadata:
+  unit: year
+  bron: Gelijk aan de vraag "langer dan 4 jaar" in questions.yaml (raamovereenkomsten, Aanbestedingswet 2012 art. 2.140).

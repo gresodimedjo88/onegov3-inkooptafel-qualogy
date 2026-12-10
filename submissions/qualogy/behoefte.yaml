@@ -1,0 +1,230 @@
+# Stap 0, de behoeftestelling: de vragen zoals de wizard ze stelt, in de volgorde en nummering van de
+# procesflow (mockup) en de "Generieke behoeftestelling IT-inkoop overheid".
+#
+# De regels (requirements.yaml, conflicten.yaml, wetten.yaml) gebruiken de feiten uit questions.yaml.
+# Een vraag hier zet zo'n feit op een van drie manieren:
+#   - `key` is zelf een feit uit questions.yaml: het antwoord is het feit;
+#   - `zet` noemt per feit welk antwoord ja of nee betekent (of welke waarde): OpenFisca leidt het feit af
+#     (openfisca_inkooptafel/behoefte.py), elk ander antwoord laat het feit onbekend;
+#   - type `bedrag`: contractwaarde en looptijd, met de drempels als parameters (drempels in behoefte.py).
+# Type `tekst` is de functionele behoefte: vrije tekst voor bovenaan het pakket, stuurt geen regels aan.
+#
+# `als` toont een vervolgvraag alleen bij dat antwoord op de hoofdvraag; `anders` is dan de waarde van het
+# feit zolang de hoofdvraag een ander antwoord heeft. `wie` is wie het antwoord het best weet.
+# Een vraag die niet in de mockup staat maar wel een eis of conflict aanstuurt, heeft `extra: true`.
+
+groepen:
+  1: Probleem en doel
+  2: Gebruik en functies
+  3: Wat en hoe we inkopen
+  4: Gegevens en wetgeving
+  5: Exit
+  6: Geld
+  7: Organisatie
+
+vragen:
+  - nr: "1.2"
+    key: probleem
+    type: tekst
+    wie: opdrachtgever en business
+    label: Welk probleem lossen we op, en voor wie?
+    hint: In één of twee zinnen, vanuit burger, ondernemer of medewerker.
+
+  - nr: "1.3"
+    key: doelen
+    type: tekst
+    wie: opdrachtgever en business
+    label: Welke doelen moet de oplossing halen?
+    hint: "Meetbaar: doorlooptijd, foutpercentage, klanttevredenheid, kosten per transactie."
+
+  - nr: "2.1"
+    key: burgerportaal
+    wie: business, met toekomstige gebruikers
+    label: Gebruiken burgers of ondernemers de oplossing zelf (website, portaal of app)?
+    hint: Wie gaan ermee werken, en hoeveel? Noteer aantallen in de toelichting.
+    toelichting: Gebruikers en aantallen
+
+  - nr: "2.2"
+    key: functies
+    type: tekst
+    wie: business, met toekomstige gebruikers
+    label: Wat moet de oplossing kunnen?
+    hint: Kernfuncties als uitkomst, niet als productkenmerk.
+
+  - nr: "2.3"
+    key: gedeeld_gebruik
+    extra: true
+    wie: business, met toekomstige gebruikers
+    label: Gebruiken meerdere organisaties de oplossing samen?
+
+  - nr: "2.4"
+    key: burgerimpact
+    wie: business, met toekomstige gebruikers
+    label: Wat merken burgers als het fout gaat of misbruikt wordt?
+    hint: "Ernstig: gevolgen voor geld, rechten, uitsluiting of veiligheid."
+    options:
+      - {value: weinig, label: weinig}
+      - {value: merkbaar, label: merkbaar}
+      - {value: ernstig, label: ernstig}
+    zet:
+      hoge_burgerimpact: {ja: [ernstig], nee: [weinig, merkbaar]}
+
+  - nr: "2.5"
+    key: offline_gebruik
+    extra: true
+    wie: business, met toekomstige gebruikers
+    label: Moet de oplossing offline werken en later synchroniseren?
+
+  - nr: "2.6"
+    key: ai
+    wie: business, met toekomstige gebruikers
+    label: Willen we AI gebruiken, of zit het er straks in?
+
+  - nr: "2.6b"
+    key: ai_gebruik
+    als: {ai: ja}
+    wie: business, inkoper en FG/privacy officer
+    label: Waarvoor wordt de AI gebruikt?
+
+  - nr: "2.7"
+    key: koppelingen
+    wie: business, inkoper en architect
+    label: Wisselt de oplossing gegevens uit met andere systemen of organisaties?
+
+  - nr: "2.7b"
+    key: grensoverschrijdend
+    als: {koppelingen: ja}
+    anders: nee
+    wie: business, inkoper en architect
+    label: Ook met overheden in andere EU-landen?
+
+  - nr: "3.1"
+    key: soort_inkoop
+    wie: business, inkoper en architect
+    label: Wat kopen we in?
+    labels:
+      saas: een dienst (SaaS of beheerde dienst)
+      hosting: hosting en beheer
+      applicatie: software die we zelf installeren
+      licenties: alleen licenties
+      maatwerk: maatwerk
+
+  - nr: "3.2"
+    key: waar_draait
+    wie: business, inkoper en architect
+    label: Waar moet het draaien?
+    options:
+      - {value: saas, label: in de cloud als dienst (SaaS)}
+      - {value: hosting, label: bij een hostingpartij}
+      - {value: eigen, label: bij ons (on-premise)}
+      - {value: open, label: nog open}
+    onbekend: false
+    zet:
+      cloud: {ja: [saas, hosting], nee: [eigen]}
+
+  - nr: "3.3"
+    key: beheer
+    wie: business, inkoper en architect
+    label: Wie beheert het?
+    hint: De leverancier beheert ook als hij bij je gegevens kan.
+    options:
+      - {value: wij, label: wij zelf}
+      - {value: leverancier, label: de leverancier}
+      - {value: samen, label: samen}
+    zet:
+      leverancier_beheert_dienst: {ja: [leverancier, samen], nee: [wij]}
+
+  - nr: "3.4"
+    key: vervanging
+    wie: business, inkoper en architect
+    label: Vervangt het een bestaand systeem waarvan gegevens over moeten?
+
+  - nr: "3.5"
+    key: tussenpersoon
+    extra: true
+    wie: inkoper
+    label: Sluiten we het contract met een reseller in plaats van met de maker of beheerder?
+
+  - nr: "4.1"
+    key: soort_persoonsgegevens
+    wie: business en FG/privacy officer
+    label: Welke persoonsgegevens zitten erin?
+    options:
+      - {value: geen, label: geen}
+      - {value: gewone, label: "gewone (naam, adres, kenteken)"}
+      - {value: bijzondere, label: "bijzondere of geheim (gezondheid, strafrecht, BSN, financieel, kinderen, gerubriceerd)"}
+    zet:
+      persoonsgegevens: {ja: [gewone, bijzondere], nee: [geen]}
+      zeer_gevoelig: {ja: [bijzondere], nee: [geen, gewone]}
+
+  - nr: "4.2"
+    key: zorg
+    extra: true
+    als: {soort_persoonsgegevens: bijzondere}
+    anders: nee
+    wie: business en FG/privacy officer
+    label: Gaat het om medische gegevens van een zorgaanbieder (medisch dossier)?
+
+  - nr: "4.4"
+    key: doorgifte_buiten_eer
+    wie: business en FG/privacy officer
+    label: Kunnen de gegevens of het beheer (deels) buiten de EER terechtkomen?
+    hint: Ook toegang op afstand door een beheerder buiten de EER telt mee.
+
+  - nr: "4.5"
+    key: archiefbescheiden
+    wie: business en archiefbeheer of DIV
+    label: Worden er dossiers of documenten in vastgelegd die bewaard of overgebracht moeten worden?
+
+  - nr: "4.6"
+    key: wettelijke_taak
+    wie: business en jurist
+    label: Voert de oplossing een wettelijke taak uit, met vaste termijnen of plichten?
+    hint: Bijvoorbeeld een basisregistratie of de Wet publieke gezondheid.
+    toelichting: Welke wet?
+
+  - nr: "5.2"
+    key: overstap
+    type: tekst
+    wie: business, architect en CISO
+    label: Hoe snel willen we kunnen overstappen, en wat moet mee?
+
+  - nr: "6.2"
+    key: contractwaarde
+    type: bedrag
+    wie: opdrachtgever, inkoper en contractmanager
+    label: Wat is de totale contractwaarde (incl. opties en verlengingen), en de looptijd?
+    hint: Bepaalt de Europese drempel (Rijk of decentraal), de FSR-drempel en of het contract langer dan vier jaar loopt.
+
+  - nr: "7.1"
+    key: organisatietype
+    wie: opdrachtgever en inkoper
+    label: Wat voor organisatie koopt in?
+    options:
+      - {value: rijk, label: Rijk}
+      - {value: gemeente, label: "gemeente, GGD of gemeenschappelijke regeling"}
+      - {value: provincie, label: provincie}
+      - {value: waterschap, label: waterschap}
+      - {value: uitvoeringsorganisatie, label: uitvoeringsorganisatie (zbo)}
+    onbekend: false
+    zet:
+      organisatie: {rijk: [rijk], gemeente: [gemeente], overig: [provincie, waterschap, uitvoeringsorganisatie]}
+
+  - nr: "7.2"
+    key: vitaal
+    wie: opdrachtgever en inkoper
+    label: Is de organisatie aangewezen als essentieel, belangrijk of kritiek (Cbw of Wwke)?
+    options:
+      - {value: essentieel, label: essentieel}
+      - {value: belangrijk, label: belangrijk}
+      - {value: kritiek, label: kritieke entiteit}
+      - {value: geen, label: geen van drie}
+    zet:
+      onder_cbw: {ja: [essentieel, belangrijk, kritiek], nee: [geen]}
+      kritieke_entiteit: {ja: [kritiek], nee: [essentieel, belangrijk, geen]}
+
+  - nr: "7.3"
+    key: kritiek_proces
+    extra: true
+    wie: opdrachtgever en CISO
+    label: Staat het ondersteunde proces op de IBD-lijst van kritieke processen?

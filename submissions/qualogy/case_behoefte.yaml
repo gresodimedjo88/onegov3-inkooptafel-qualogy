@@ -1,0 +1,124 @@
+# De vier cases als antwoorden op de behoeftestelling (behoefte.yaml), voor de wizard ("Demo: laad case").
+# cases/*.yaml blijft de bron voor de feiten (de tests en de pagina Vier cases rekenen daarmee).
+# tests/test_behoefte.py controleert dat deze antwoorden dezelfde feiten geven, op de genoemde verschillen na.
+#
+# Bedragen zonder bron in de aankondiging zijn aannames uit de procesflow (mockup); de functionele teksten ook.
+
+purmerend-bag:
+  antwoorden:
+    burgerportaal: nee
+    gedeeld_gebruik: ja          # vier gemeenten
+    burgerimpact: merkbaar
+    offline_gebruik: nee
+    ai: nee
+    koppelingen: ja              # LV-BAG, BGT, GIS-viewer, DDS
+    grensoverschrijdend: nee
+    soort_inkoop: saas
+    waar_draait: saas
+    beheer: leverancier
+    vervanging: ja
+    tussenpersoon: nee
+    soort_persoonsgegevens: onbekend  # dossiers of accounts? bewust onbekend
+    archiefbescheiden: ja
+    wettelijke_taak: ja
+    contractwaarde: 320000       # aanname (mockup)
+    looptijd_jaren: 6            # 48 maanden plus twee verlengingsopties (aanname: elk een jaar)
+    organisatietype: gemeente
+    vitaal: essentieel
+    kritiek_proces: ja           # aanname: BAG-bijhouding als kritiek proces; check IBD-lijst
+  toelichting:
+    wettelijke_taak: Wet basisregistratie adressen en gebouwen
+  functioneel:
+    probleem: Vier gemeenten beheren de BAG in een applicatie waarvan het contract afloopt.
+    doelen: Mutaties binnen de wettelijke termijn, terugmeldingen afgehandeld.
+    functies: Mutaties BAG, terugmeldingen, levering aan de Landelijke Voorziening.
+    overstap: Binnen 3 maanden, met volledige historie.
+  verschillen:
+    zeer_gevoelig: De case zegt "geen bijzondere gegevens", maar of er persoonsgegevens zijn is onbekend; vraag 4.1 kent dat niet apart.
+    zorg: Persoonsgegevens zijn onbekend, dus vraag 4.2 (medisch dossier) komt nog niet; de case zegt "geen medische gegevens".
+
+ggd-forensisch:
+  antwoorden:
+    burgerportaal: nee
+    gedeeld_gebruik: ja
+    burgerimpact: ernstig
+    offline_gebruik: ja          # cellencomplexen zonder bereik
+    ai: nee
+    soort_inkoop: saas
+    waar_draait: saas
+    beheer: leverancier
+    vervanging: ja
+    tussenpersoon: nee
+    soort_persoonsgegevens: bijzondere
+    zorg: ja
+    archiefbescheiden: ja
+    wettelijke_taak: ja
+    contractwaarde: 850000       # aanname (mockup); looptijd niet bekend
+    organisatietype: gemeente    # GGD = gemeenschappelijke regeling
+    vitaal: essentieel
+  toelichting:
+    wettelijke_taak: Wet publieke gezondheid, Wet op de lijkbezorging
+  functioneel:
+    probleem: Forensisch artsen leggen lijkschouw, letselonderzoek en arrestantenzorg vast in een verouderde applicatie.
+    doelen: Dossier volledig digitaal binnen 24 uur na onderzoek; geen dubbele vastlegging.
+    functies: Dossiervorming, planning, rapportage aan politie en OM.
+    overstap: Binnen 6 maanden, inclusief alle dossiers met metadata.
+  verschillen:
+    grensoverschrijdend: Koppelingen zijn onbekend, dus vraag 2.7b komt nog niet; de case zegt "geen uitwisseling met andere lidstaten".
+
+ggd-hn-reseller:
+  antwoorden:
+    burgerportaal: nee
+    gedeeld_gebruik: nee
+    burgerimpact: weinig
+    offline_gebruik: nee
+    koppelingen: nee
+    soort_inkoop: licenties
+    waar_draait: eigen
+    beheer: wij
+    vervanging: nee
+    tussenpersoon: ja
+    soort_persoonsgegevens: onbekend
+    doorgifte_buiten_eer: nee    # er gaan geen gegevens naar de reseller
+    wettelijke_taak: nee
+    contractwaarde: 180000       # aanname (mockup)
+    looptijd_jaren: 6
+    organisatietype: gemeente
+    vitaal: essentieel
+    kritiek_proces: nee
+  functioneel:
+    probleem: Licenties kantoorsoftware voor 600 medewerkers.
+    doelen: Continuïteit van licenties tegen een marktconforme prijs.
+    functies: Kantoortoepassingen, lokaal geïnstalleerd.
+    overstap: Licenties overdraagbaar.
+  verschillen:
+    zorg: Persoonsgegevens zijn onbekend, dus vraag 4.2 (medisch dossier) komt nog niet; de case zegt "geen medische gegevens".
+
+amsterdam-hent:
+  antwoorden:
+    burgerportaal: ja            # publicatie van applicaties op internet
+    gedeeld_gebruik: nee
+    burgerimpact: ernstig
+    offline_gebruik: nee
+    koppelingen: ja
+    grensoverschrijdend: nee
+    soort_inkoop: hosting
+    waar_draait: hosting
+    beheer: leverancier
+    vervanging: ja               # overname 126 applicaties
+    tussenpersoon: nee
+    soort_persoonsgegevens: bijzondere
+    zorg: nee
+    doorgifte_buiten_eer: nee    # hosting in het eigen datacenter van de leverancier
+    wettelijke_taak: ja
+    contractwaarde: 153000000    # ca. 153 miljoen
+    looptijd_jaren: 13
+    organisatietype: gemeente
+    vitaal: essentieel
+    kritiek_proces: ja           # aanname: hosting raakt processen op de IBD-lijst
+  functioneel:
+    probleem: De hostinglaag voor 126 applicaties van de gemeente moet opnieuw worden aanbesteed.
+    doelen: Continuïteit van alle applicaties, met ruimte voor innovatie.
+    functies: Hosting, beheer en publicatie van applicaties, inclusief overname van de bestaande omgeving.
+  verschillen:
+    kritieke_entiteit: De case laat open of de gemeente een kritieke entiteit is; vraag 7.2 kiest essentieel (dus geen kritieke entiteit).

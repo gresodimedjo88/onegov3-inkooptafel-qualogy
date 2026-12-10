@@ -1,0 +1,9 @@
+description: Europese drempel voor leveringen en diensten, centrale overheid (Rijk), exclusief btw
+values:
+  2024-01-01:
+    value: 143000
+  2026-01-01:
+    value: 140000
+metadata:
+  unit: currency-EUR
+  bron: Europese drempelbedragen (Richtlijn 2014/24/EU, herzien per twee jaar); 2026-2027 volgens de procesflow.

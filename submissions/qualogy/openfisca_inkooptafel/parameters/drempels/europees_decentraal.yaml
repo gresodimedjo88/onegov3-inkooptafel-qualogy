@@ -1,0 +1,9 @@
+description: Europese drempel voor leveringen en diensten, decentrale en overige aanbestedende diensten, exclusief btw
+values:
+  2024-01-01:
+    value: 221000
+  2026-01-01:
+    value: 216000
+metadata:
+  unit: currency-EUR
+  bron: Europese drempelbedragen (Richtlijn 2014/24/EU, herzien per twee jaar); 2026-2027 volgens de procesflow.

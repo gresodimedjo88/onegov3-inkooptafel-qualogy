@@ -11,7 +11,7 @@ from openfisca_core.indexed_enums import Enum
 from openfisca_core.periods import DateUnit
 from openfisca_core.variables import Variable
 
-from . import bronnen
+from . import behoefte, bronnen
 from .entities import Inkoop
 from .enums import JaNee
 
@@ -37,7 +37,11 @@ def lid(vraag_key: str, waarde):
 def _vraagvariabele(vraag: dict) -> type[Variable]:
     lijst = _keuzelijst(vraag)
     KEUZES[vraag["key"]] = lijst
+    # Volgt het feit uit een vraag van de behoeftestelling (behoefte.py), dan rekent OpenFisca het uit.
+    # Een ingevuld antwoord op het feit zelf gaat voor (de cases en de tests zetten feiten direct).
+    formule = behoefte.formule(vraag["key"], lijst)
     return type(vraag["key"], (Variable,), {
+        **({"formula": formule} if formule else {}),
         "value_type": Enum,
         "possible_values": lijst,
         "default_value": lijst.onbekend,

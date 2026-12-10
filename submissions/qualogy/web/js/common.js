@@ -1,7 +1,7 @@
 // Gedeelde hulpjes: inhoud ophalen, rekenen via de OpenFisca-API, opslaan, DOM bouwen.
 // Hier staan geen regels: elke uitkomst komt van /api/calculate of /api/trace.
 
-const WIZARD_KEY = "inkooptafel.wizard.v2";
+const WIZARD_KEY = "inkooptafel.wizard.v3"; // v3: stap 0 met de vragen van de procesflow (behoefte.yaml)
 const TOETS_KEY = "inkooptafel.toets.v1";
 let inhoudCache = null;
 
@@ -65,8 +65,31 @@ export const KEYS = { WIZARD_KEY, TOETS_KEY };
 // Een nieuwe wizardstaat, gevuld met een case.
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
-           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false,
-           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {}, functioneel: {}, filter: {} };
+           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...(c.behoefte?.antwoorden || {}) },
+           toelichting: { ...(c.behoefte?.toelichting || {}) }, volledig: false,
+           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {},
+           functioneel: { ...(c.behoefte?.functioneel || {}) }, filter: {} };
+}
+
+// Telt het antwoord op een vraag van stap 0 mee? Een vervolgvraag (2.6b, 2.7b, 4.2) alleen bij het juiste
+// antwoord op de hoofdvraag; anders rekent OpenFisca met de waarde uit behoefte.yaml.
+export function zichtbaar(q, scope) {
+  return Object.entries(q.als || {}).every(([k, w]) => scope[k] === w);
+}
+
+// De antwoorden van stap 0 die naar OpenFisca gaan.
+export function behoefteInvoer(c, scope) {
+  const inv = {};
+  for (const q of c.behoefte.vragen) {
+    if (q.type === "keuze" && scope[q.key] && zichtbaar(q, scope)) inv[q.key] = scope[q.key];
+    if (q.type === "bedrag") {
+      for (const k of ["contractwaarde", "looptijd_jaren"]) {
+        const n = Number(scope[k]);
+        if (scope[k] !== "" && scope[k] != null && Number.isFinite(n) && n >= 0) inv[k] = n;
+      }
+    }
+  }
+  return inv;
 }
 
 // De functionele behoefte (procesflow 0.3: 1.2, 1.3, 2.2 en 5.2). Vrije tekst: komt bovenaan het pakket,
@@ -84,8 +107,8 @@ export async function wizardStaat() {
 }
 
 // De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
-export function wizardInvoer(s, toets) {
-  const inv = { seal_niveau: s.seal, ...s.scope, dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
+export function wizardInvoer(c, s, toets) {
+  const inv = { seal_niveau: s.seal, ...behoefteInvoer(c, s.scope), dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
   for (const [k, n] of Object.entries(s.sovMin || {})) if (n !== null && n !== undefined) inv["seal_min_sov_" + k] = n;
   for (const [k, n] of Object.entries(s.inschrijving || {})) if (n !== null && n !== undefined) inv["inschrijving_sov_" + k] = n;
   if (s.volledig && toets) Object.assign(inv, toets.invoer);
@@ -110,7 +133,8 @@ export function uitvoerVariabelen(c) {
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
           ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
-          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant),
+          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant), ...c.vragen.map((q) => q.key), "boven_europese_drempel",
+          ...c.behoefte.vragen.filter((q) => q.relevant).map((q) => q.relevant),
           ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
 }
 
@@ -260,9 +284,14 @@ export function uitleg(c, res, e, status, reden) {
   return e.why_not[reden] || "Past niet bij je antwoord op \"" + vraag(c, reden).label + "\".";
 }
 
+// Een feit, met als label de vraag van stap 0 die het zet (bijvoorbeeld "4.1 Welke persoonsgegevens zitten erin?").
 export function vraag(c, key) {
-  return c.vragen.find((q) => q.key === key) || afgeleid(c, key) || { label: key, short: key };
+  const f = c.vragen.find((q) => q.key === key);
+  const b = f && behoefteVraag(c, f.vraag);
+  return f ? { ...f, label: b ? b.nr + " " + b.label : f.label } : afgeleid(c, key) || behoefteVraag(c, key) || { label: key, short: key };
 }
+
+export function behoefteVraag(c, key) { return c.behoefte.vragen.find((q) => q.key === key); }
 
 // Een feit dat niet gevraagd wordt maar uit de classificatietoets volgt (B hoog, I hoog).
 export function afgeleid(c, key) { return c.afgeleid.find((a) => a.key === key); }
@@ -353,8 +382,13 @@ export function beslisspoor(c, s, res, g, toets) {
     meta: { tool: "Inkooptafel", case: caseNaam(c, s), periode: c.periode, gemaakt: new Date().toISOString(),
       voorbehoud: "Advies aan de inkoper, geen juridische conclusie. Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist." },
     functioneel: p.functioneel.map(({ id, nr, titel, tekst }) => ({ id, vraag: nr, titel, tekst })),
-    antwoorden: c.vragen.map((q) => ({ vraag: q.key, herkomst: q.herkomst, tekst: q.label, antwoord: s.scope[q.key] ?? "onbekend",
-      doet_ertoe: !!res[q.relevant], variabele: q.key })),
+    antwoorden: c.behoefte.vragen.map((q) => ({ nr: q.nr, vraag: q.key, tekst: q.label, wie: q.wie,
+      antwoord: q.type === "tekst" ? (s.functioneel || {})[q.key] || ""
+        : q.type === "bedrag" ? { contractwaarde: s.scope.contractwaarde ?? null, looptijd_jaren: s.scope.looptijd_jaren ?? null }
+        : zichtbaar(q, s.scope) ? s.scope[q.key] ?? "onbekend" : "niet gevraagd",
+      ...((s.toelichting || {})[q.key] ? { toelichting: s.toelichting[q.key] } : {}),
+      ...(q.feiten ? { zet: q.feiten, doet_ertoe: !!res[q.relevant] } : {}) })),
+    vlaggen: Object.fromEntries([...c.vragen.map((q) => q.key), "boven_europese_drempel"].map((k) => [k, res[k]])),
     classificatie: { bron: s.volledig && toets ? "volledige toets" : "korte vragen", invoer: s.volledig && toets ? toets.invoer : s.kort,
       uitkomst: { proceskritikaliteit: res.proceskritikaliteit, beschikbaarheid: res.beschikbaarheid, integriteit: res.integriteit,
         vertrouwelijkheid: res.vertrouwelijkheid } },
