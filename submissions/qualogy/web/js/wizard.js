@@ -32,7 +32,7 @@ const FASEN = [
   { nr: 2, titel: "Engine: kaders, eisen, conflicten", schermen: [S.ENGINE],
     input: "De vlaggen (stap 0), het SEAL-niveau en het minimum per SOV (stap 1), de wetten, de eisenbibliotheek en de conflictregels.",
     wat: "2a welke wetten gelden. 2b welke eisen passen bij niveau en behoefte, met per SOV een knock-out. 2c conflicten melden, niet beslissen.",
-    output: "Per kader, eis en conflict: geldt, geldt niet of nog onbekend, met de reden.",
+    output: "Per kader, eis en conflict: (niet) van toepassing of nog onbekend, met de reden.",
     waarom: "Elke uitkomst is herleidbaar naar een regel in OpenFisca." },
   { nr: 3, titel: "Eisenpakket", schermen: [S.PAKKET, S.EXPORT],
     input: "De uitkomst van stap 2 en je besluiten over conflicten.",
@@ -131,7 +131,7 @@ function samenvatting(f, g) {
   if (!res) return "";
   if (f.nr === 1) return niveauNaam(c, res.seal_gebruikt) + (res.seal_herkomst === "vastgelegd" ? "" : " · " + res.seal_herkomst);
   const k = pakket(c, s, res, g).conflicten.geraakt.length;
-  if (f.nr === 2) return c.wetten.filter((w) => res[w.var] === "van_toepassing").length + " wetten gelden · " + k + " conflicten";
+  if (f.nr === 2) return c.wetten.filter((w) => res[w.var] === "van_toepassing").length + " wetten van toepassing · " + k + " conflicten";
   return g.in.length + " wel · " + g.uit.length + " niet · " + g.open.length + " te doen";
 }
 

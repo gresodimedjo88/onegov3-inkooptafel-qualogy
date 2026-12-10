@@ -169,14 +169,14 @@ export function datum(iso) {
   return iso ? new Date(iso + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "?";
 }
 
-export const WET_STATUS = { van_toepassing: ["Geldt", "in"], onbekend: ["Hangt af van een vraag", "open"],
-  niet_van_toepassing: ["Geldt niet", "out"] };
+export const WET_STATUS = { van_toepassing: ["Van toepassing", "in"], onbekend: ["Hangt af van een vraag", "open"],
+  niet_van_toepassing: ["Niet van toepassing", "out"] };
 
 // Waarom een wet wel of niet geldt (tekst; de uitkomst komt van OpenFisca).
 export function wetUitleg(c, res, w) {
   const st = res[w.var], reden = res[w.var + "_reden"];
   if (st === "van_toepassing") {
-    return "Geldt, want: " + Object.entries(w.voorwaarden).map(([k, v]) => {
+    return "Van toepassing, want: " + Object.entries(w.voorwaarden).map(([k, v]) => {
       const q = vraag(c, k);
       return q.short + ": " + v.map((n) => (q.options || []).find((o) => o.naam === n)?.label ?? n).join(" of ");
     }).join(" · ") + ".";
