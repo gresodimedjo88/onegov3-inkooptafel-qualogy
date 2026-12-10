@@ -210,6 +210,21 @@ export function details(e) {
 
 export function bron(e) { return e.source_name + (e.article ? " " + e.article : ""); }
 
+// Een link naar de webpagina van een bron, altijd in een nieuw tabblad. Zonder url alleen de tekst.
+export function link(tekst, url) {
+  return url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, tekst) : tekst;
+}
+
+// De bron van een eis of controle als klikbare naam, met het artikel erachter.
+export function bronLink(e) { return [link(e.source_name, e.source_url), e.article ? " " + e.article : ""]; }
+
+// De wet achter een verplichting als klikbare naam (wetten.yaml).
+export function wetLink(w, kort = false) { return link(kort ? w.wet_naam.replace(/ \(.*\)$/, "") : w.wet_naam, w.url); }
+
+// Hetzelfde in Markdown, voor de export.
+function mdLink(tekst, url) { return url ? "[" + tekst + "](" + url + ")" : tekst; }
+function bronMd(e) { return mdLink(e.source_name, e.source_url) + (e.article ? " " + e.article : ""); }
+
 // Klein DOM-hulpje: h("div", {class: "x", onclick}, kind, "tekst", ...)
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
@@ -256,7 +271,7 @@ export function markdown(c, s, res, g) {
   if (res.conflict_blokkeert) L.push("", "**Let op: een blokkerend conflict. Zo kan de inkoop niet door.**");
   for (const k of kf.geraakt) {
     L.push("- **" + k.id + " " + k.titel + "** (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + ", " + k.artikel +
-      "; vraag " + k.vraagnummers.join(", ") + "). " + k.melding + "\n  Mag: " + k.mag + " Oplossen door: " + k.oplossen +
+      "; bron: " + k.bronnen.map((b) => mdLink(b.source_name, b.source_url)).join(", ") + "; vraag " + k.vraagnummers.join(", ") + "). " + k.melding + "\n  Mag: " + k.mag + " Oplossen door: " + k.oplossen +
       ".\n  " + besluitTekst(k, (s.besluiten || {})[k.id]));
   }
   if (kf.mogelijk.length) {
@@ -265,10 +280,10 @@ export function markdown(c, s, res, g) {
   L.push("", "_Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist._");
   L.push("", "## Wettelijk kader");
   for (const w of c.wetten) {
-    L.push("- **" + w.titel + "** (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
+    L.push("- **" + w.titel + "** (" + mdLink(w.wet_naam, w.url) + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
   }
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
-  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._" +
+  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
     (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");
   L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
   L.push("", "## 2. Gunningscriteria (" + gun.length + ")", ...gun.map(regel));
@@ -277,7 +292,7 @@ export function markdown(c, s, res, g) {
   L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
     ...g.uit.map((x) => "- **" + x.eis.title + "**: " + uitleg(c, res, x.eis, "weggelaten", x.reden)));
   L.push("", "## 5. Controles op de eisenset (aanbestedingsrecht)",
-    ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bron(k) + "._"));
+    ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bronMd(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
   return L.join("\n");
 }

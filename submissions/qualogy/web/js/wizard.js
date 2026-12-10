@@ -1,7 +1,7 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
-import { afgeleid, bereken, besluitTekst, bewaar, bron, caseStaat, CONFLICT_TYPE, conflictenVan, conflictOpen, conflictVraag, datum, details,
-         download, fout, groepeer, h, inhoud, KEYS, mailto, markdown,
-         niveauNaam, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
+import { afgeleid, bereken, besluitTekst, bewaar, bronLink, caseStaat, CONFLICT_TYPE, conflictenVan, conflictOpen, conflictVraag, datum, details,
+         download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown,
+         niveauNaam, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -211,10 +211,10 @@ function wetScherm() {
       h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : w.id }, false) },
         h("span", { class: "badge " + { in: "geldt", open: "todo", out: "niet" }[cls] }, tekst), h("strong", {}, w.titel),
         h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
-      h("div", { class: "body" }, h("span", { class: "meta" }, w.wet_naam.replace(/ \(.*\)$/, "") + ", " + w.artikel), h("span", {}, wetUitleg(c, res, w)),
+      h("div", { class: "body" }, h("span", { class: "meta" }, wetLink(w, true), ", " + w.artikel), h("span", {}, wetUitleg(c, res, w)),
         open && h("span", {}, w.omschrijving), open && extra && h("span", { class: "meta" }, extra),
         open && h("span", { class: "meta" }, "Volgt hieruit: " + w.eisen.map((id) => c.eisen.find((e) => e.id === id)?.title || id).join(", ") +
-          " · in werking vanaf " + datum(w.in_werking_vanaf) + " · ", w.url && h("a", { href: w.url, target: "_blank", rel: "noopener" }, "wettekst")),
+          " · in werking vanaf " + datum(w.in_werking_vanaf)),
         st === "onbekend" && vraag(c, reden).section !== JURIDISCH && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
           onclick: () => ga(naarVraag(reden)) }, "Beantwoord nu")));
   }));
@@ -337,7 +337,7 @@ function eisen() {
     const ko = eis.type === "eis";
     const [badge, cls] = tab === "open" ? ["Te doen", "todo"] : tab === "out" ? ["Niet nodig", "niet"] : ko ? ["Eis", "eis"] : ["Gunning", "gunning"];
     const status = tab === "open" ? "open" : tab === "out" ? "weggelaten" : "opgenomen";
-    const meta = tab === "out" ? "Bron: " + bron(eis) + " · Komt mee in de verantwoording van je export." : "Bron: " + bron(eis);
+    const meta = ["Bron: ", bronLink(eis), tab === "out" ? " · Komt mee in de verantwoording van je export." : ""];
     return h("div", { class: "item" },
       h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : eis.id }, false) },
         h("span", { class: "badge " + cls }, badge), eis.wet && h("span", { class: "badge wet" }, "Wet"), h("strong", {}, eis.title),
@@ -395,7 +395,7 @@ function conflictLijst(kf) {
       h("div", { class: "body" },
         h("span", { class: "waarom" }, h("strong", {}, k.botst + ": "), k.melding),
         open && h("span", { class: "meta" }, h("strong", {}, "Artikel: "), k.artikel, " · ", h("strong", {}, "Bron: "),
-          k.bronnen.map((x) => x.source_name).join(", ")),
+          k.bronnen.map((x, i) => [i ? ", " : "", link(x.source_name, x.source_url)])),
         open && h("span", { class: "meta" }, h("strong", {}, "Vraag: "), k.vraagnummers.join(", ") || "–",
           k.eisen.length ? [" · ", h("strong", {}, "Eisen: "), k.eisen.join(", ")] : "", " · ", h("strong", {}, "Zekerheid: "), k.zekerheid),
         h("span", { class: "meta" }, h("strong", {}, "Wat je mag doen: "), k.mag, " ", h("strong", {}, "Oplossen door: "), k.oplossen + "."),
@@ -423,7 +423,7 @@ function conflictLijst(kf) {
 function document_(g) {
   const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
-  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: " + bron(x.eis) + "."),
+  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: ", bronLink(x.eis), "."),
     x.eis.toetsing && [h("br"), "Toetsing: " + x.eis.toetsing]);
   const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
   return h("div", { class: "document", id: "document" },
@@ -434,14 +434,14 @@ function document_(g) {
     h("ul", {}, conflictenVan(c, res).geraakt.map((k) => h("li", {}, h("strong", {}, k.id + " " + k.titel),
       " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + "). " + besluitTekst(k, (s.besluiten || {})[k.id])))),
     h("span", {}, "Wettelijk kader"), h("ul", {}, c.wetten.map((w) => h("li", {}, h("strong", {}, w.titel),
-      " (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w)))),
+      " (", wetLink(w), ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w)))),
     h("span", {}, "1. Eisen (knock-out): " + ko.length), h("ul", {}, ko.map(eisRegel)),
     h("span", {}, "2. Gunningscriteria: " + gun.length), h("ul", {}, gun.map(eisRegel)),
     h("span", {}, "3. Nog te beantwoorden: " + g.open.length), h("ul", {}, g.open.map((x) => h("li", {}, x.eis.title + ": " + vraag(c, x.reden).label))),
     h("span", {}, "4. Verantwoording weggelaten eisen: " + g.uit.length),
     h("ul", {}, g.uit.map((x) => h("li", {}, h("strong", {}, x.eis.title), ": " + uitleg(c, res, x.eis, "weggelaten", x.reden)))),
     h("span", {}, "5. Controles op de eisenset (aanbestedingsrecht): " + c.controles.length),
-    h("ul", {}, c.controles.map((k) => h("li", {}, h("strong", {}, k.title || k.id), ": " + k.text))),
+    h("ul", {}, c.controles.map((k) => h("li", {}, h("strong", {}, k.title || k.id), ": " + k.text + " ", h("em", {}, "Bron: ", bronLink(k), ".")))),
     h("span", { class: "klein" }, "Advies aan de inkoper, geen juridische conclusie."));
 }
 

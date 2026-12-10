@@ -1,6 +1,6 @@
 // Beleid als code: wetten met een ingangsdatum (OpenFisca rekent per jaar met de wetten die dan gelden),
 // en eigen beleid van de gemeente als OpenFisca-reform. Beide live doorgerekend.
-import { bereken, bron, datum, fout, h, inhoud, kopSchermen, uitleg, uitvoerVariabelen, vraag } from "./common.js";
+import { bereken, bronLink, datum, fout, h, inhoud, kopSchermen, link, uitleg, uitvoerVariabelen, vraag, wetLink } from "./common.js";
 import { caseInvoer } from "./vier-cases-invoer.js";
 
 const c = await inhoud();
@@ -97,7 +97,7 @@ function eigenBeleid() {
       h("div", { style: "display:flex;flex-direction:column;gap:12px" },
         h("div", { class: "info" }, h("strong", {}, e.title + " (" + e.id + ")"), h("span", {}, e.reden),
           h("span", { class: "hulp" }, "Landelijk: " + voorwaarden(oud)), h("span", { class: "hulp" }, "Eigen beleid: " + voorwaarden(e)),
-          h("span", { class: "hulp" }, "Bron: " + bron(e))),
+          h("span", { class: "hulp" }, "Bron: ", bronLink(e))),
         h("button", { type: "button", class: "knop", style: "align-self:flex-start", disabled: ebBezig, onclick: rekenEigenBeleid },
           ebBezig ? "Rekenen…" : eb ? "Reken opnieuw" : "Zet eigen beleid aan en reken")),
       h("div", { style: "display:flex;flex-direction:column;gap:12px" },
@@ -109,7 +109,7 @@ function bibliotheek() {
   const groepen = {};
   for (const e of c.eisen) (groepen[e.source] ||= []).push(e);
   return h("div", { class: "bronnen" }, Object.entries(groepen).map(([b, es]) => h("div", {},
-    h("strong", {}, c.bronnen[b]?.url ? h("a", { href: c.bronnen[b].url, target: "_blank", rel: "noopener" }, es[0].source_name) : es[0].source_name),
+    h("strong", {}, link(es[0].source_name, c.bronnen[b]?.url)),
     es.map((e) => h("span", {}, (e.wet ? "Wet: " : "") + (ids.has(e.id) ? "Eigen beleid: " : "") + e.title + (e.article ? " (" + e.article + ")" : ""))))));
 }
 
@@ -121,7 +121,7 @@ function render() {
     h("div", { class: "twee" },
       h("div", { style: "display:flex;flex-direction:column;gap:12px" },
         h("h2", {}, "De wet in het model"),
-        h("div", { class: "info" }, h("strong", {}, da.titel + " (" + da.wet_naam + ", " + da.artikel + ")"), h("span", {}, da.omschrijving),
+        h("div", { class: "info" }, h("strong", {}, da.titel + " (", wetLink(da), ", " + da.artikel + ")"), h("span", {}, da.omschrijving),
           h("span", { class: "hulp" }, "In werking vanaf " + datum(da.in_werking_vanaf) + ". Rekendatum per jaar: 1 januari.")),
         h("p", {}, "Geldt de wet, dan komt de eis \"" + c.eisen.find((e) => e.wet === da.id).title + "\" in het bestek, op elk SEAL-niveau. Daarvoor is geen code nodig: alleen wetten.yaml en de datum in de parameter."),
         h("button", { type: "button", class: "knop", style: "align-self:flex-start", disabled: bezig, onclick: reken },
@@ -133,7 +133,7 @@ function render() {
     h("h2", {}, "De wetten in het model"),
     h("div", { class: "raster" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Verplichting"), h("th", {}, "Geldt als"), h("th", {}, "In werking"), h("th", {}, "Eisen"))),
       h("tbody", {}, c.wetten.map((w) => h("tr", {},
-        h("th", {}, w.titel, h("span", { class: "meta" }, w.wet_naam + ", " + w.artikel)),
+        h("th", {}, w.titel, h("span", { class: "meta" }, wetLink(w), ", " + w.artikel)),
         h("td", {}, Object.entries(w.voorwaarden).map(([k, v]) => {
           const q = c.vragen.find((x) => x.key === k);
           return (q?.short || k) + ": " + v.map((n) => q?.options.find((o) => o.naam === n)?.label ?? n).join(" of ");

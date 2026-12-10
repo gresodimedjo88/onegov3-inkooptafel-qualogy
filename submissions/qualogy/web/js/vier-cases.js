@@ -1,6 +1,6 @@
 // Vier cases naast elkaar: één OpenFisca-berekening met vier inkopen.
-import { bereken, bron, CONFLICT_TYPE, conflictOpen, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen, WET_STATUS,
-         wetUitleg } from "./common.js";
+import { bereken, bronLink, CONFLICT_TYPE, conflictOpen, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen, WET_STATUS,
+         wetLink, wetUitleg } from "./common.js";
 import { caseInvoer } from "./vier-cases-invoer.js";
 
 const c = await inhoud();
@@ -35,7 +35,7 @@ function render() {
   const thead = h("thead", {}, h("tr", {}, h("th", {}, "Eis"), c.cases.map((x) =>
     h("th", {}, x.label, h("span", { class: "meta" }, "SEAL-" + x.seal + " · " + soort(x))))));
   const rijen = c.eisen.map((e) => h("tr", {},
-    h("th", {}, e.title, h("span", { class: "meta" }, bron(e) + " · " + (e.wet ? "volgt uit de wet" : e.floor ? "wettelijke bodem" : "SOV-" + e.sov.join(", SOV-")))),
+    h("th", {}, e.title, h("span", { class: "meta" }, bronLink(e), " · " + (e.wet ? "volgt uit de wet" : e.floor ? "wettelijke bodem" : "SOV-" + e.sov.join(", SOV-")))),
     c.cases.map((x) => {
       const st = res[x.key][e.var];
       const [cls, tekst] = STATUS[st];
@@ -61,7 +61,7 @@ function render() {
       c.cases.map((x) => h("td", {}, niveauNaam(c, res[x.key]["seal_sov_" + k]))))))));
   const wettelijk = h("div", { class: "raster" }, h("table", {},
     h("thead", {}, h("tr", {}, h("th", {}, "Wet"), c.cases.map((x) => h("th", {}, x.label)))),
-    h("tbody", {}, c.wetten.map((w) => h("tr", {}, h("th", {}, w.titel, h("span", { class: "meta" }, w.wet_naam + ", " + w.artikel)),
+    h("tbody", {}, c.wetten.map((w) => h("tr", {}, h("th", {}, w.titel, h("span", { class: "meta" }, wetLink(w), ", " + w.artikel)),
       c.cases.map((x) => {
         const [tekst, cls] = WET_STATUS[res[x.key][w.var]];
         return h("td", {}, h("span", { class: "cel " + cls, style: "display:block;padding:8px;text-align:center" }, tekst),
