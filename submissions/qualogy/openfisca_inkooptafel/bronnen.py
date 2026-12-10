@@ -43,6 +43,12 @@ def vragen() -> list[dict]:
 
 
 @cache
+def behoefte() -> dict:
+    """De vragen van stap 0 zoals de wizard ze stelt, en welke feiten ze zetten."""
+    return _load(SUBMISSION / "behoefte.yaml")
+
+
+@cache
 def bronnen() -> dict[str, dict]:
     return {s["id"]: s for s in _load(REPO / "data" / "sources.yaml")["sources"]}
 

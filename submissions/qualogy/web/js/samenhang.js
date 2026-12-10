@@ -1,12 +1,12 @@
 // Hoe het samenhangt: het rekenspoor van OpenFisca voor jouw wizard, als diagram.
-import { fout, h, inhoud, kopSchermen, niveauNaam, spoor, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wizardInvoer, wizardStaat } from "./common.js";
+import { behoefteVraag, fout, h, inhoud, kopSchermen, niveauNaam, spoor, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 document.body.prepend(kopSchermen("samenhang.html"));
 const main = document.getElementById("inhoud");
 const s = await wizardStaat();
 const toets = toetsStaat();
-const invoer = wizardInvoer(s, s.volledig ? toets : null);
+const invoer = wizardInvoer(c, s, s.volledig ? toets : null);
 let alles = false, tr = null;
 
 const KLEUR = { ok: "#275937", fout: "#D52B1E", open: "#E17000", uit: "#B4B4B4", neutraal: "#535353" };
@@ -24,6 +24,14 @@ function label(k) {
   if (k in KORT) return KORT[k] + ": " + String(v).replaceAll("_", " ");
   if (/^[BIV]\d$/.test(k)) return k + ": " + String(v).replaceAll("_", " ");
   if (AFGELEID.includes(k)) return vraag(c, k).short + ": " + String(v).replaceAll("_", " ") + "\n(uit de toets)";
+  const bv = !SCOPE.has(k) && behoefteVraag(c, k);
+  if (bv || k === "looptijd_jaren") {  // een vraag van stap 0 die feiten zet (behoefte.yaml)
+    if (k === "contractwaarde" || k === "looptijd_jaren") {
+      return "6.2 " + (k === "contractwaarde" ? "Contractwaarde: " + (v < 0 ? "weet ik niet" : "€ " + Number(v).toLocaleString("nl-NL"))
+        : "Looptijd: " + (v < 0 ? "weet ik niet" : v + " jaar"));
+    }
+    return bv.nr + " " + bv.label.replace(/\?$/, "") + ":\n" + ((bv.options || []).find((o) => o.naam === v)?.label ?? (v === "onbekend" ? "weet ik niet" : v));
+  }
   if (SCOPE.has(k)) {
     const q = vraag(c, k);
     return q.short + ": " + ((q.options || []).find((o) => o.naam === v)?.label ?? (v === "onbekend" ? "weet ik niet" : v));

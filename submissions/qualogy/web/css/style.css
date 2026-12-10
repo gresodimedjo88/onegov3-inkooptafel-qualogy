@@ -199,3 +199,24 @@ details.ingeklapt > summary { cursor: pointer; padding: 10px 14px; font-size: 15
 .filters select { font: inherit; font-weight: 400; font-size: 15px; padding: 6px 8px; max-width: 280px; }
 .sovtag { flex: none; font-size: 11px; font-weight: 700; padding: 2px 6px; border: 1px solid var(--blauw); color: var(--blauw); }
 @media (max-width: 720px) { .ioww { grid-template-columns: 1fr 1fr; } }
+
+/* Stap 0 zoals de procesflow: per groep een kaart met genummerde rijen (nummer · vraag · wie en vlag). */
+.groep-blok { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 16px; }
+.groep-blok h2 { color: var(--blauw); font-size: 20px; margin: 8px 0 0; }
+.groep { border: 1px solid var(--rand); background: #fff; padding: 0 16px; }
+.vraagrij { display: grid; grid-template-columns: 52px minmax(0, 1fr) 220px; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--grijs); scroll-margin-top: 16px; }
+.vraagrij:last-child { border-bottom: 0; }
+.vraagrij .nr { font-weight: 700; color: var(--tekst2); }
+.vraagrij .vraag { display: flex; flex-direction: column; gap: 6px; }
+.vraagrij .vraagtekst { font-weight: 700; }
+.vraagrij textarea, .vraagrij input[type=text], .vraagrij input[type=number] { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid #999; width: 100%; box-sizing: border-box; }
+.vraagrij textarea { min-height: 54px; }
+.vraagrij .zij { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.vraagrij .wie { color: var(--tekst2); }
+.vraagrij .vlagnaam { font-family: Consolas, 'Courier New', monospace; color: var(--link); word-break: break-word; }
+.vraagrij .hulp.stil { font-style: italic; }
+.bedrag { display: flex; flex-wrap: wrap; gap: 12px; }
+.bedrag-veld { display: flex; flex-direction: column; gap: 4px; font-size: 14px; flex: 1 1 180px; }
+.groep .verborgen-noot { display: block; padding: 10px 0; font-size: 14px; font-style: italic; }
+.vlaggen-paneel h2 { font-size: 18px; margin: 0; }
+@media (max-width: 760px) { .vraagrij { grid-template-columns: 1fr; gap: 6px; } }

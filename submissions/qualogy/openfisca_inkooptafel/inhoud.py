@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import yaml
 
-from . import afgeleid, bronnen, conflicten, feiten, soevereiniteit, toets, wetten
+from . import afgeleid, behoefte, bronnen, conflicten, feiten, soevereiniteit, toets, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -22,6 +22,29 @@ def _waarde(vraag_key: str, waarde) -> str:
     if waarde is None:
         return "onbekend"
     return feiten.lid(vraag_key, waarde).name
+
+
+def _behoefte() -> dict:
+    """Stap 0 zoals de wizard hem toont: groepen en vragen, met de antwoorden zoals OpenFisca ze verwacht."""
+    feit = {q["key"]: q for q in bronnen.vragen()}
+    vragen = []
+    for q in behoefte.VRAGEN:
+        uit = {k: v for k, v in q.items() if k not in ("zet", "labels")}
+        if q.get("type") in (None, "bedrag"):
+            uit["relevant"] = f"vraag_{q['key']}_relevant"
+            uit["feiten"] = behoefte.feiten_van(q)
+        if q.get("type") is None:
+            uit["type"] = "keuze"
+            opties = q.get("options") or feit[q["key"]]["options"]
+            if q.get("labels"):  # de volgorde van de procesflow
+                opties = sorted(opties, key=lambda o: list(q["labels"]).index(o["value"]))
+            uit["options"] = [{"naam": _waarde(q["key"], o["value"]) if q["key"] in feit else bronnen.naam(o["value"]),
+                               "label": (q.get("labels") or {}).get(o["value"])
+                               or (o["label"].lower() if isinstance(o["value"], bool) else o["label"])} for o in opties]
+            uit["onbekend"] = q.get("onbekend", True)
+            uit["als"] = {h: (w if isinstance(w, str) else ("ja" if w else "nee")) for h, w in (q.get("als") or {}).items()} or None
+        vragen.append(uit)
+    return {"groepen": {str(k): v for k, v in bronnen.behoefte()["groepen"].items()}, "vragen": vragen}
 
 
 def _eis(e: dict) -> dict:
@@ -76,6 +99,9 @@ def _bron(b: str) -> dict:
     return {"source": b, "source_name": bron["name"], "source_url": bron.get("url")}
 
 
+CASE_BEHOEFTE = yaml.safe_load((bronnen.SUBMISSION / "case_behoefte.yaml").read_text("utf-8")) or {}
+
+
 def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
     prof = doc.get("profile") or {}
 
@@ -88,6 +114,7 @@ def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
         "key": key, "label": labels.get(key, doc["name"]), "name": doc["name"],
         "seal": int(doc["seal"].split("-")[1]),
         "scope": {k: _waarde(k, w) for k, w in doc["scope"].items()},
+        "behoefte": {k: v for k, v in CASE_BEHOEFTE.get(key, {}).items() if k != "verschillen"},
         "profiel": prof,
         "kort": {"pk": pk if pk in ("kritiek", "kern", "ondersteunend") else "niet_ingevuld",
                  "b": hl(prof.get("B")), "i": hl(prof.get("I")),
@@ -166,7 +193,9 @@ def bouw(tbs) -> dict:
         "periode": PERIODE,
         "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
         "doelen": soevereiniteit.DOELEN, "onderwerpen": ONDERWERP,
+        "behoefte": _behoefte(),
         "vragen": [{**q, "relevant": f"vraag_{q['key']}_relevant",
+                    "vraag": next(v["key"] for v in behoefte.VRAGEN if q["key"] in behoefte.feiten_van(v)),
                     "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
                    for q in bronnen.vragen()],
         # Feiten die niet gevraagd worden maar uit de toets volgen (afgeleid.py).
