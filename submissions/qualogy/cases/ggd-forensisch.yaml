@@ -8,13 +8,27 @@ profile:
   I: 4
   V: geheim
 scope:
-  soort_inkoop: applicatie
+  soort_inkoop: saas    # aanname: "kopen bij een marktpartij" wordt waarschijnlijk SaaS
   leverancier_beheert_dienst: true
-  persoonsgegevens: true
-  hooggerubriceerd: true
+  cloud: true
+  tussenpersoon: false
+  vervanging: true
+  langlopend: null      # niet bekend: tool vraagt het
+  raming_boven_fsr: false
+  organisatie: gemeente # GGD = gemeenschappelijke regeling
+  burgerportaal: false
+  koppelingen: null
+  grensoverschrijdend: false
   gedeeld_gebruik: true
+  offline_gebruik: true # cellencomplexen zonder bereik
   ai: false
-  # Legal context (our assumption): a GGD provides health care and falls under the Cbw.
-  # Whether data can leave the EEA is not in the notice, so it stays unknown.
-  cbw_entiteit: true
-  doorgifte_buiten_eer: null
+  persoonsgegevens: true
+  zeer_gevoelig: true
+  zorg: true
+  archiefbescheiden: true  # medisch-forensische dossiers
+  doorgifte_buiten_eer: null  # staat niet in de aankondiging
+  hoge_burgerimpact: true
+  wettelijke_taak: true
+  kritiek_proces: null
+  onder_cbw: true
+  kritieke_entiteit: false

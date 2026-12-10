@@ -4,10 +4,26 @@ seal: SEAL-2
 scope:
   soort_inkoop: licenties
   leverancier_beheert_dienst: false
-  persoonsgegevens: null
-  hooggerubriceerd: null
+  cloud: false
+  tussenpersoon: true
+  vervanging: false
+  langlopend: true      # tot zes jaar
+  raming_boven_fsr: false
+  organisatie: gemeente
+  burgerportaal: false
+  koppelingen: false
+  grensoverschrijdend: false
   gedeeld_gebruik: false
-  ai: false
-  # Legal context (our assumption): a GGD falls under the Cbw; no data goes to the reseller.
-  cbw_entiteit: true
-  doorgifte_buiten_eer: false
+  offline_gebruik: false
+  ai: null
+  ai_gebruik: null
+  persoonsgegevens: null
+  zeer_gevoelig: null
+  zorg: false
+  archiefbescheiden: null  # hangt af van de software; staat niet in de aanvraag
+  doorgifte_buiten_eer: false  # er gaan geen gegevens naar de reseller
+  hoge_burgerimpact: false
+  wettelijke_taak: false
+  kritiek_proces: false
+  onder_cbw: true
+  kritieke_entiteit: false

@@ -25,7 +25,7 @@ wetten:
     voorwaarden:
       leverancier_beheert_dienst: true
       persoonsgegevens: true
-    eisen: [AVG-PROCESSOR]
+    eisen: [AVG-VERWERKERSOVEREENKOMST]
 
   - id: avg_doorgifte
     wet: avg
@@ -39,7 +39,7 @@ wetten:
       leverancier_beheert_dienst: true
       persoonsgegevens: true
       doorgifte_buiten_eer: true
-    eisen: [TRANSFER-SAFEGUARDS]
+    eisen: [AVG-DOORGIFTE]
 
   - id: cbw_ketenbeveiliging
     wet: cbw
@@ -51,8 +51,8 @@ wetten:
       die de dienst beheert, hoort bij die keten.
     voorwaarden:
       leverancier_beheert_dienst: true
-      cbw_entiteit: true
-    eisen: [CBW-SUPPLY-CHAIN]
+      onder_cbw: true
+    eisen: [CBW-KETENBEVEILIGING]
 
   - id: data_act_overstappen
     wet: data-act
@@ -65,6 +65,5 @@ wetten:
       Overstapkosten mogen tot 12 januari 2027 niet hoger zijn dan de kostprijs; daarna zijn ze niet meer
       toegestaan (art. 29).
     voorwaarden:
-      leverancier_beheert_dienst: true
-      soort_inkoop: [saas, hosting]
-    eisen: [DATA-ACT-SWITCHING]
+      cloud: true
+    eisen: [DA-OVERSTAPPEN]

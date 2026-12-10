@@ -25,18 +25,30 @@ from .entities import Inkoop
 from .enums import EisStatus, Toepassing
 
 
-def beoordeel(eis: dict, inkoop, period) -> tuple[np.ndarray, np.ndarray]:
-    n = inkoop.count
+def niveau_past(eis: dict, inkoop, period) -> np.ndarray:
+    """Past het SEAL-niveau bij de eis? Een wettelijke bodem past altijd."""
     if eis.get("floor"):
-        niveau_past = np.ones(n, dtype=bool)
-    else:
-        niveaus = [int(level.split("-")[1]) for level in eis["levels"]]
-        doelen = [f"seal_sov_{s.split('-')[1]}" for s in eis.get("sov") or []] or ["seal_gebruikt"]
-        niveau_past = np.any([np.isin(inkoop(d, period), niveaus) for d in doelen], axis=0)
+        return np.ones(inkoop.count, dtype=bool)
+    niveaus = [int(level.split("-")[1]) for level in eis["levels"]]
+    doelen = [f"seal_sov_{s.split('-')[1]}" for s in eis.get("sov") or []] or ["seal_gebruikt"]
+    return np.any([np.isin(inkoop(d, period), niveaus) for d in doelen], axis=0)
+
+
+def voorwaarde(feit: str, gewenst, inkoop, period) -> tuple[np.ndarray, np.ndarray]:
+    """(bekend, klopt) voor een voorwaarde uit applies_when."""
+    waarde = inkoop(feit, period)
+    leden = [feiten.lid(feit, w) for w in (gewenst if isinstance(gewenst, list) else [gewenst])]
+    bekend = waarde != feiten.KEUZES[feit].onbekend
+    klopt = np.any([waarde == lid for lid in leden], axis=0)
+    return bekend, klopt
+
+
+def beoordeel(eis: dict, inkoop, period) -> tuple[np.ndarray, np.ndarray]:
+    past = niveau_past(eis, inkoop, period)
     faalt, onbekend, faal_reden, open_reden = feiten.toets_voorwaarden(eis.get("applies_when"), inkoop, period)
-    status = np.select([~niveau_past, faalt, onbekend],
+    status = np.select([~past, faalt, onbekend],
                        [EisStatus.weggelaten, EisStatus.weggelaten, EisStatus.open], EisStatus.opgenomen)
-    reden = np.select([~niveau_past, faalt, onbekend], ["niveau", faal_reden, open_reden], "")
+    reden = np.select([~past, faalt, onbekend], ["niveau", faal_reden, open_reden], "")
     return status, reden
 
 

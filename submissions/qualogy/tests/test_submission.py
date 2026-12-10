@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from inkooptafel import advies, catalog, selectie
+from openfisca_inkooptafel import afgeleid
 
 HERE = Path(__file__).resolve().parents[1]
 LIB = catalog.load_file("requirements", HERE / "requirements.yaml")
@@ -22,7 +23,8 @@ def ids(reqs):
 
 
 def run(doc):
-    """Like the app: levels per objective from the toets profile, then select."""
+    """Like the app: levels per objective and B/I high from the toets profile, then select."""
+    doc = afgeleid.met_toetsfeiten(doc)
     objectives, _ = advies.objectives_for(doc, RULES)
     return selectie.select({**doc, "objectives": objectives}, LIB)
 
@@ -33,6 +35,7 @@ def test_every_source_exists():
 
 def test_every_condition_has_a_question_and_a_buyer_reason():
     keys = {q["key"]: {o["value"] for o in q["options"]} for q in QUESTIONS}
+    keys |= {k: {True, False} for k in afgeleid.AFGELEID}  # derived from the toets, not asked
     for r in LIB["requirements"]:
         for flag, wanted in (r.get("applies_when") or {}).items():
             assert flag in keys, f"{r['id']}: no question for '{flag}'"
@@ -52,26 +55,53 @@ def test_legal_floor_applies_at_every_seal_level():
     scope = {**CASES["ggd-forensisch"]["scope"]}
     for seal in SEALS:
         selected, _, _ = run({"seal": seal, "scope": scope})
-        assert {"AVG-PROCESSOR", "CBW-SUPPLY-CHAIN"} <= ids(selected), seal
+        assert {"AVG-VERWERKERSOVEREENKOMST", "CBW-KETENBEVEILIGING", "DA-OVERSTAPPEN"} <= ids(selected), seal
+
+
+def test_every_floor_is_law_and_applies_at_all_levels():
+    for r in LIB["requirements"]:
+        if r.get("floor"):
+            assert r.get("laag") == "wet", r["id"]
+            assert r["levels"] == SEALS, r["id"]
 
 
 def test_unknown_personal_data_is_asked_not_dropped():
     _, open_, _ = run(CASES["purmerend-bag"])
-    assert {"AVG-PROCESSOR", "EEA-PROCESSING"} <= ids(open_)
+    assert {"AVG-VERWERKERSOVEREENKOMST", "DATA-EER"} <= ids(open_)
 
 
-def test_reseller_gets_almost_nothing():
-    selected, open_, _ = run(CASES["ggd-hn-reseller"])
-    assert ids(selected) == {"OPEN-FILE-FORMATS"}
-    assert open_ == []
+def test_reseller_gets_only_licence_requirements():
+    selected, _, _ = run(CASES["ggd-hn-reseller"])
+    assert {"KETEN-RESELLER", "TECH-OPEN-BESTANDSFORMATEN", "CON-GIBIT"} <= ids(selected)
+    assert not {"AVG-VERWERKERSOVEREENKOMST", "EXIT-PLAN", "SEC-BIO2", "DA-OVERSTAPPEN"} & ids(selected)
+    assert len(selected) <= 8
 
 
 def test_same_seal_different_scope_gives_different_sets():
     ggd, _, _ = run(CASES["ggd-forensisch"])
     hent, _, _ = run(CASES["amsterdam-hent"])
     assert CASES["ggd-forensisch"]["seal"] == CASES["amsterdam-hent"]["seal"]
-    assert "EXIT-JOINT" in ids(ggd) - ids(hent)
-    assert "REPATRIATION" in ids(hent) - ids(ggd)
+    assert {"EXIT-GEZAMENLIJK", "ZORG-NEN7510", "DATA-OFFLINE-APPARATEN"} <= ids(ggd) - ids(hent)
+    assert {"OPS-REPATRIATIE", "WDO-TOEGANKELIJKHEID"} <= ids(hent) - ids(ggd)
+
+
+def test_every_requirement_has_why_reasons_and_evidence():
+    for r in LIB["requirements"]:
+        assert r.get("rationale"), r["id"]
+        assert r.get("toetsing"), r["id"]
+        assert r.get("laag"), r["id"]
+
+
+def test_controls_and_exclusions_use_known_sources():
+    known = {s["id"] for s in catalog.load("sources")["sources"]}
+    assert {c["source"] for c in LIB["controles"]} <= known
+    assert {n["source"] for n in LIB["niet_meegenomen"]} - known <= {"wbni"}
+
+
+def test_case_scopes_only_use_known_questions():
+    keys = {q["key"] for q in QUESTIONS}
+    for name, case in CASES.items():
+        assert set(case["scope"]) <= keys, name
 
 
 def test_higher_seal_never_selects_fewer():
@@ -85,14 +115,15 @@ def test_same_input_same_output():
     assert selectie.render(doc, *run(doc)) == selectie.render(doc, *run(doc))
 
 
-def test_toets_raises_only_operational_for_purmerend():
-    """SEAL-2 overall; high B for a statutory register raises operational sovereignty only."""
+def test_toets_raises_only_operational_and_security_for_purmerend():
+    """SEAL-2 overall; high B and I for a statutory register raise SOV-4 and SOV-7 only."""
     case = CASES["purmerend-bag"]
     objectives, matched = advies.objectives_for(case, RULES)
-    assert objectives["SOV-4"] == "SEAL-3" and "SOV-3" not in objectives  # V unknown: no guess
+    assert objectives == {"SOV-4": "SEAL-3", "SOV-7": "SEAL-3"}  # V unknown: no guess
     with_toets, _, _ = run(case)
     without, _, _ = run({k: v for k, v in case.items() if k != "profile"})
-    assert ids(with_toets) - ids(without) == {"EU-OPERATIONS"}
+    assert "OPS-EU-BEHEER" in ids(with_toets) - ids(without)
+    assert ids(without) <= ids(with_toets)
 
 
 def test_rules_file_is_valid_and_uses_known_objectives():

@@ -1,0 +1,9 @@
+description: Laagste SEAL-niveau dat een route voorstelt (komt de matrix lager uit, dan geldt dit niveau)
+values:
+  2024-01-01:
+    value: 2
+metadata:
+  unit: SEAL-niveau
+  bron: >-
+    Procesflow 0.3 van het team: "Matrix op SEAL-1: geen verzwaring nodig vanuit kritikaliteit en data; ondergrens
+    SEAL-2 geldt" (EU-recht afdwingbaar). Zet op 1 om geen ondergrens te gebruiken.

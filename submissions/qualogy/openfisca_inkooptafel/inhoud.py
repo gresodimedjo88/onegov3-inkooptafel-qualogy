@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import yaml
 
-from . import bronnen, feiten, soevereiniteit, toets, wetten
+from . import afgeleid, bronnen, conflicten, feiten, soevereiniteit, toets, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -34,6 +34,9 @@ def _eis(e: dict) -> dict:
                          for k, v in (e.get("applies_when") or {}).items()},
         "why_not": e.get("why_not") or {}, "source": e["source"], "source_name": bron["name"],
         "source_url": bron.get("url"), "article": e.get("article"),
+        "laag": e.get("laag"), "rationale": e.get("rationale"), "toetsing": e.get("toetsing"),
+        "marktimpact": e.get("marktimpact"), "geldig_vanaf": e.get("geldig_vanaf"),
+        "gedekt_door": e.get("gedekt_door"), "herkomst": e.get("herkomst") or [],
         "wet": (wetten.WET_VAN_EIS.get(e["id"]) or {}).get("id"),
     }
 
@@ -49,6 +52,28 @@ def _wet(w: dict, tbs) -> dict:
                         for k, v in w["voorwaarden"].items()},
         "eisen": w["eisen"], "in_werking_vanaf": vanaf,
     }
+
+
+PATROON = {"verbod": "Verbod", "keuze_tegen_eis": "Keuze tegen eis", "wet_tegen_wet": "Wet tegen wet",
+           "eis_tegen_aanbestedingsrecht": "Eis tegen aanbestedingsrecht", "eis_tegen_markt": "Eis tegen markt"}
+
+
+def _conflict(r: dict) -> dict:
+    vragen = {q["key"]: q for q in bronnen.vragen()}
+    keys = conflicten.vragen_in(r["als"])
+    return {
+        **{k: r.get(k) for k in ("id", "titel", "type", "patroon", "botst", "artikel", "melding", "mag", "oplossen",
+                                 "zekerheid", "spanningsas", "herkomst")},
+        "var": bronnen.conflict_variabele(r["id"]), "patroon_naam": PATROON[r["patroon"]],
+        "bronnen": [{"id": b, **{k: v for k, v in _bron(b).items() if k != "source"}} for b in r["bronnen"]],
+        "vragen": keys, "vraagnummers": list(dict.fromkeys(n for k in keys for n in vragen[k].get("herkomst", []))),
+        "eisen": conflicten.eisen_in(r),
+    }
+
+
+def _bron(b: str) -> dict:
+    bron = bronnen.bronnen().get(b, {"name": b})
+    return {"source": b, "source_name": bron["name"], "source_url": bron.get("url")}
 
 
 def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
@@ -134,13 +159,21 @@ def bouw(tbs) -> dict:
             "doelen": {k: int(getattr(getattr(p.soevereiniteit, naam), f"sov_{k}"))
                        for k in soevereiniteit.REGEL_DOELEN[naam]},
         })
+    reform = bronnen.reform("eigen_beleid")
+    gewijzigd = {w["id"]: w for w in reform["wijzigingen"]}
     da = p.wetten.data_act
     return {
         "periode": PERIODE,
         "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
         "doelen": soevereiniteit.DOELEN, "onderwerpen": ONDERWERP,
-        "vragen": [{**q, "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
+        "vragen": [{**q, "relevant": f"vraag_{q['key']}_relevant",
+                    "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
                    for q in bronnen.vragen()],
+        # Feiten die niet gevraagd worden maar uit de toets volgen (afgeleid.py).
+        "afgeleid": [{"key": k, "short": kort, "label": label, "toets": score}
+                     for k, (score, kort, label) in afgeleid.AFGELEID.items()],
+        "controles": [{**c, **_bron(c["source"])} for c in bronnen.controles()],
+        "niet_meegenomen": [{**n, **_bron(n["source"])} for n in bronnen.niet_meegenomen()],
         "eisen": [_eis(e) for e in bronnen.eisen()],
         "waarschuwingen": bronnen.waarschuwingen(),
         "regels": regels,
@@ -151,7 +184,22 @@ def bouw(tbs) -> dict:
                        "kort_hoog": int(p.toets.kort.hoog), "kort_laag": int(p.toets.kort.laag)},
         "bronnen": {k: {"name": v["name"], "category": v.get("category"), "url": v.get("url")}
                     for k, v in bronnen.bronnen().items()},
+        "reform": {"naam": reform["naam"],
+                   "eisen": [{**_eis(e), "reden": gewijzigd[e["id"]]["reden"]}
+                             for e in bronnen.eisen_met(reform["wijzigingen"]) if e["id"] in gewijzigd],
+                   "yaml": (bronnen.PACKAGE / "reforms" / "eigen_beleid.yaml").read_text("utf-8")},
         "wetten": [_wet(w, tbs) for w in bronnen.wetten()],
+        # Stap 1: de routes naar een SEAL-voorstel, de eigen DACC-matrix en het minimum per SOV.
+        "seal_routes": {**bronnen.seal_routes(),
+                        "matrix": {k: {d: int(getattr(getattr(p.seal_routes.matrix, f"k{k}"), f"d{d}")) for d in range(1, 5)}
+                                   for k in range(1, 5)},
+                        "ondergrens": int(p.seal_routes.ondergrens),
+                        # De weging per SOV komt uit de parameters (sov_score/weging), de teksten uit het bestand.
+                        "sov": {k: {**v, "weging": float(getattr(p.sov_score.weging, f"sov_{k}"))}
+                                for k, v in bronnen.seal_routes()["sov"].items()}},
+        # Stap 2c: de conflictregels die meedoen met de geladen bibliotheek, en wat (nog) niet meedoet.
+        "conflicten": [_conflict(r) for r in conflicten.actieve(bronnen.eisen())],
+        "conflicten_niet_opgenomen": bronnen.conflicten_niet_opgenomen(),
         "data_act": {"max_opzegtermijn_maanden": int(da.max_opzegtermijn_maanden),
                      "max_overgangsperiode_dagen": int(da.max_overgangsperiode_dagen), "overstapkosten_tot": "2027-01-12"},
         "beleid": {"jaren": ["2025", PERIODE],

@@ -4,12 +4,16 @@
 # (waarschuwing_<id>); de tekst staat bij de eis waar hij hoort.
 waarschuwingen:
   - id: markt_versmald
-    als_opgenomen: [EU-OPERATIONS, CUSTOMER-KEYS]
+    als_opgenomen: [OPS-EU-BEHEER, DATA-EIGEN-SLEUTELS]
     tekst:
-      EU-OPERATIONS: Samen met sleutelbeheer bij de opdrachtgever versmalt dit de markt. Leg in het bestek vast dat het volgt uit de gevoelige gegevens.
-      CUSTOMER-KEYS: Samen met beheer vanuit de EU versmalt dit de markt. Onderbouw het met de gevoeligheid van de gegevens.
+      OPS-EU-BEHEER: Samen met sleutelbeheer bij de opdrachtgever versmalt dit de markt. Leg in het bestek vast dat het volgt uit de gevoelige gegevens.
+      DATA-EIGEN-SLEUTELS: Samen met beheer vanuit de EU versmalt dit de markt. Onderbouw het met de gevoeligheid van de gegevens.
   - id: eu_beheer_als_uitkomst
-    als_opgenomen: [EU-OPERATIONS]
+    als_opgenomen: [OPS-EU-BEHEER]
     behalve: [markt_versmald]
     tekst:
-      EU-OPERATIONS: Volgt uit het hoge niveau voor beheer. Formuleer het als uitkomst (beheer vanuit de EU), niet als land van herkomst.
+      OPS-EU-BEHEER: Volgt uit het hoge niveau voor beheer. Formuleer het als uitkomst (beheer vanuit de EU), niet als land van herkomst.
+  - id: eu_zeggenschap
+    als_opgenomen: [STR-EU-ZEGGENSCHAP]
+    tekst:
+      STR-EU-ZEGGENSCHAP: Deze eis sluit veel aanbieders uit. Toets met een marktconsultatie of hij leverbaar is, en overweeg een gunningscriterium als dat niet zo is (Gids Proportionaliteit).

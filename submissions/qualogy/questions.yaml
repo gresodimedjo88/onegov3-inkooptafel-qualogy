@@ -1,44 +1,104 @@
-# De vragen aan de inkoper. Elke key is een feit over de inkoop dat requirements.yaml gebruikt.
-# `section` groepeert vragen per scherm (twee per scherm in de wizard); `short` noemt het feit
-# in regels en diagram. `unknown: true` voegt "Weet ik niet" toe: het feit blijft open en de tool vraagt
-# door in plaats van te gokken (de toetsregel: "weet ik niet" betekent uitzoeken, niet "nee").
+# De vragen aan de inkoper. Elke key is een feit over de inkoop dat requirements.yaml gebruikt;
+# OpenFisca maakt er per vraag een invoervariabele van (openfisca_inkooptafel/feiten.py).
+#
+# `section` is het thema: de wizard toont één thema per scherm. `short` noemt het feit in regels
+# en diagram. `unknown: true` voegt "Weet ik niet" toe: het feit blijft open en de tool vraagt door
+# in plaats van te gokken (de toetsregel: "weet ik niet" betekent uitzoeken, niet "nee").
+# `herkomst` verwijst naar de vraag in de "Generieke behoeftestelling IT-inkoop overheid"
+# (deel.nummer) of naar de classificatietoets.
+#
+# Niet gevraagd maar afgeleid uit de toets (openfisca_inkooptafel/afgeleid.py):
+#   beschikbaarheid_hoog, integriteit_hoog  (B of I >= parameter toets.hoog_vanaf)
 
 questions:
+  # --- De inkoop ---------------------------------------------------------------
   - key: soort_inkoop
     short: Wat je koopt
     section: De inkoop
     label: Wat koop je in?
+    herkomst: ["2.5"]
     options:
       - {value: licenties, label: Alleen licenties}
-      - {value: saas, label: Een SaaS-module}
-      - {value: applicatie, label: Een volledige applicatie}
+      - {value: applicatie, label: Standaardsoftware die je zelf installeert}
+      - {value: saas, label: Een SaaS-dienst}
+      - {value: maatwerk, label: Maatwerk}
       - {value: hosting, label: Hosting en beheer}
 
   - key: leverancier_beheert_dienst
     short: Leverancier beheert
     section: De inkoop
-    label: Beheert de leverancier de dienst of bewaart hij je gegevens?
+    label: Beheert de leverancier de dienst, of kan hij bij je gegevens?
     help: "Nee als je alleen licenties koopt en de software zelf (of via een andere partij) beheert."
+    herkomst: ["2.5", "5.4"]
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
 
-  - key: persoonsgegevens
-    short: Persoonsgegevens
-    section: De gegevens
-    label: Verwerkt de dienst persoonsgegevens?
-    help: "Ook gebruikersaccounts tellen mee. Twijfel je? Vraag het je privacyfunctionaris."
+  - key: cloud
+    short: Op afstand geleverd
+    section: De inkoop
+    label: Levert de leverancier de dienst op afstand (SaaS, cloud of hosting in zijn datacenter)?
+    help: "Bepaalt onder meer of de overstapregels van de Data Act gelden."
+    herkomst: ["2.5"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: tussenpersoon
+    short: Via reseller
+    section: De inkoop
+    label: Sluit je het contract met een reseller in plaats van met de maker of beheerder?
+    herkomst: ["2.5"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  # --- Het contract ------------------------------------------------------------
+  - key: organisatie
+    short: Organisatie
+    section: Het contract
+    label: Voor welk type organisatie is de inkoop?
+    help: "Bepaalt welke algemene inkoopvoorwaarden gelden (GIBIT of ARBIT)."
+    herkomst: ["6"]
+    options:
+      - {value: gemeente, label: Gemeente of GGD}
+      - {value: rijk, label: Rijksoverheid}
+      - {value: overig, label: Andere organisatie}
+
+  - key: vervanging
+    short: Vervanging
+    section: Het contract
+    label: Vervangt de oplossing een bestaand systeem waarvan gegevens over moeten?
+    herkomst: ["1.1"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: langlopend
+    short: Langlopend
+    section: Het contract
+    label: Duurt het contract inclusief opties en verlengingen langer dan 4 jaar?
+    herkomst: ["7.2"]
     unknown: true
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
 
-  - key: hooggerubriceerd
-    short: Gevoelige gegevens
-    section: De gegevens
-    label: Gaat het om bijzondere of zeer gevoelige gegevens?
-    help: "Bijvoorbeeld medische gegevens, strafrechtelijke gegevens, of toetsuitkomst V = Geheim."
-    unknown: true
+  - key: raming_boven_fsr
+    short: Boven FSR-drempel
+    section: Het contract
+    label: Is de geraamde opdrachtwaarde 250 miljoen euro of meer?
+    herkomst: ["7.2"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  # --- Het gebruik -------------------------------------------------------------
+  - key: burgerportaal
+    short: Voor burgers
+    section: Het gebruik
+    label: Gebruiken burgers of ondernemers de oplossing direct (website, app of portaal)?
+    herkomst: ["2.2"]
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
@@ -46,7 +106,17 @@ questions:
   - key: gedeeld_gebruik
     short: Gedeeld gebruik
     section: Het gebruik
-    label: Gebruiken meerdere organisaties deze dienst?
+    label: Gebruiken meerdere organisaties deze oplossing samen?
+    herkomst: ["2.7"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: offline_gebruik
+    short: Offline
+    section: Het gebruik
+    label: Moet de oplossing offline werken en later synchroniseren?
+    herkomst: ["2.3"]
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
@@ -54,17 +124,136 @@ questions:
   - key: ai
     short: Gebruikt AI
     section: Het gebruik
-    label: Gebruikt de dienst AI?
+    label: Zit er AI in de oplossing, of verwacht je dat?
+    herkomst: ["2.6"]
     unknown: true
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
 
-  - key: cbw_entiteit
-    short: Valt onder de Cbw
+  - key: ai_gebruik
+    short: AI-gebruik
+    section: Het gebruik
+    label: Waarvoor wordt de AI gebruikt?
+    help: "Bepaalt of de AI Act een toepassing verbiedt of als hoog risico ziet (conflictregels C01 tot C06)."
+    herkomst: ["2.6b"]
+    options:
+      - {value: ondersteunend, label: "Ondersteunend (zoeken, samenvatten, vertalen)"}
+      - {value: beslissingen_over_burgers, label: Beslissingen over burgers}
+      - {value: biometrie, label: Biometrie (herkennen of indelen van personen)}
+      - {value: scoren_of_emotieherkenning, label: Sociale scoring of emotieherkenning}
+
+  # --- Koppelingen -------------------------------------------------------------
+  - key: koppelingen
+    short: Koppelingen
+    section: Koppelingen
+    label: Wisselt de oplossing gegevens uit met andere systemen, basisregistraties of ketenpartners?
+    herkomst: ["2.4"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: grensoverschrijdend
+    short: Grensoverschrijdend
+    section: Koppelingen
+    label: Wisselt de oplossing gegevens uit met overheden in andere EU-lidstaten?
+    herkomst: ["2.4"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  # --- De gegevens -------------------------------------------------------------
+  - key: persoonsgegevens
+    short: Persoonsgegevens
+    section: De gegevens
+    label: Verwerkt de oplossing persoonsgegevens?
+    help: "Ook gebruikersaccounts tellen mee. Twijfel je? Vraag het je privacyfunctionaris."
+    herkomst: ["3.1", "toets V5"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: zeer_gevoelig
+    short: Zeer gevoelig
+    section: De gegevens
+    label: Gaat het om bijzondere of strafrechtelijke persoonsgegevens, gerubriceerde informatie of V = Geheim?
+    help: "Bijvoorbeeld medische gegevens of gegevens over arrestanten."
+    herkomst: ["3.1", "3.4", "toets V"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: zorg
+    short: Zorggegevens
+    section: De gegevens
+    label: Gaat het om medische gegevens van een zorgaanbieder (medisch dossier)?
+    herkomst: ["3.1"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: archiefbescheiden
+    short: Archiefbescheiden
+    section: De gegevens
+    label: Worden er dossiers of documenten in vastgelegd die bewaard of overgebracht moeten worden?
+    help: "Archiefbescheiden volgens de Archiefwet. Twijfel je? Vraag het je archiefbeheerder of DIV."
+    herkomst: ["4.5"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  # --- Kritikaliteit -----------------------------------------------------------
+  - key: hoge_burgerimpact
+    short: Burgerimpact
+    section: Kritikaliteit
+    label: Kunnen fouten of misbruik grote gevolgen hebben voor burgers (geld, rechten, uitsluiting)?
+    herkomst: ["4.5"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: wettelijke_taak
+    short: Wettelijke taak
+    section: Kritikaliteit
+    label: Ondersteunt de oplossing een wettelijke taak met vaste termijnen of plichten (bijv. Wet BAG, Wet BRP)?
+    herkomst: ["1.5", "4.4"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: kritiek_proces
+    short: Kritiek proces
+    section: Kritikaliteit
+    label: Staat het ondersteunde proces op de IBD-lijst van kritieke processen?
+    herkomst: ["4.3"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  # --- Wettelijk kader (eigen scherm in de wizard, met de wetten die gelden) ---
+  - key: onder_cbw
+    short: Onder Cbw
     section: Wettelijk kader
-    label: Valt jouw organisatie onder de Cyberbeveiligingswet (Cbw)?
-    help: "Als essentiële of belangrijke entiteit. Twijfel je? Vraag het je CISO of informatiebeveiliger."
+    label: Valt je organisatie onder de Cyberbeveiligingswet (essentiële of belangrijke entiteit)?
+    help: "Overheidsorganisaties vallen er in de regel onder; check het bij je CISO."
+    herkomst: ["4.3"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: kritieke_entiteit
+    short: Kritieke entiteit
+    section: Wettelijk kader
+    label: Is je organisatie aangewezen als kritieke entiteit onder de Wwke?
+    herkomst: ["4.3"]
     unknown: true
     options:
       - {value: true, label: "Ja"}
@@ -74,6 +263,7 @@ questions:
     short: Gegevens buiten de EER
     section: Wettelijk kader
     label: Kunnen persoonsgegevens buiten de EER terechtkomen?
+    herkomst: ["3.3", "5.4"]
     help: "Bijvoorbeeld opslag, beheer of ondersteuning op afstand door de leverancier of zijn onderaannemers buiten de Europese Economische Ruimte."
     unknown: true
     options:

@@ -1,5 +1,6 @@
-// Beleid als code: wetten met een ingangsdatum. OpenFisca rekent per jaar met de wetten die dan gelden.
-import { bereken, bron, datum, fout, h, inhoud, kopSchermen, uitleg, uitvoerVariabelen } from "./common.js";
+// Beleid als code: wetten met een ingangsdatum (OpenFisca rekent per jaar met de wetten die dan gelden),
+// en eigen beleid van de gemeente als OpenFisca-reform. Beide live doorgerekend.
+import { bereken, bronLink, datum, fout, h, inhoud, kopSchermen, link, uitleg, uitvoerVariabelen, vraag, wetLink } from "./common.js";
 import { caseInvoer } from "./vier-cases-invoer.js";
 
 const c = await inhoud();
@@ -8,6 +9,10 @@ const main = document.getElementById("inhoud");
 const [VOOR, NA] = c.beleid.jaren;
 const da = c.wetten.find((w) => w.wet === "data-act");
 let voor = null, na = null, bezig = false;
+// Eigen beleid: dezelfde cases met en zonder de reform (/api-eigen-beleid).
+const gewijzigd = c.reform.eisen;
+const ids = new Set(gewijzigd.map((e) => e.id));
+let eb = null, ebBezig = false;
 const STATUS = { opgenomen: "in bestek", open: "te doen", weggelaten: "niet nodig" };
 
 async function reken() {
@@ -55,12 +60,57 @@ function testuitvoer() {
   return h("pre", { class: "code" }, L.join("\n"));
 }
 
+async function rekenEigenBeleid() {
+  ebBezig = true; render();
+  try {
+    const inv = Object.fromEntries(c.cases.map((x) => [x.key, caseInvoer(x)]));
+    const [zonder, met] = await Promise.all([bereken(inv, uitvoerVariabelen(c)), bereken(inv, uitvoerVariabelen(c), "/api-eigen-beleid")]);
+    eb = { zonder, met };
+  } catch (e) { fout(main, e); }
+  ebBezig = false; render();
+}
+
+function voorwaarden(e) {
+  const delen = Object.entries(e.applies_when).map(([k, v]) => vraag(c, k).short + " = " + v.join(" of ").replaceAll("_", " "));
+  return "Niveau " + e.levels.map((n) => c.niveaus[n]).join(", ") + (delen.length ? "; als " + delen.join(" en ") : "");
+}
+
+function eigenBeleid() {
+  const e = gewijzigd[0], oud = c.eisen.find((x) => x.id === e.id);
+  const effect = !eb ? h("p", { class: "hulp" }, "Nog niet doorgerekend.") : h("div", { style: "display:flex;flex-direction:column;gap:8px" }, c.cases.map((x) => {
+    const d = c.eisen.filter((y) => eb.zonder[x.key][y.var] !== eb.met[x.key][y.var]);
+    const notities = d.map((y) => {
+      const st = eb.met[x.key][y.var];
+      return y.title + ": " + STATUS[eb.zonder[x.key][y.var]] + " → " + STATUS[st] + ". " +
+        uitleg(c, eb.met[x.key], gewijzigd.find((g) => g.id === y.id) || y, st, eb.met[x.key][y.var + "_reden"]);
+    });
+    const rest = d.filter((y) => !ids.has(y.id));
+    return h("div", { class: "effect" }, h("strong", {}, x.name),
+      h("span", {}, rest.length ? "Ook gewijzigd: " + rest.map((y) => y.id).join(", ") : "Overige " + (c.eisen.length - ids.size) + " eisen gelijk"),
+      h("span", { class: "chip" + (d.length ? " plus" : "") }, d.length ? d.length + " gewijzigd" : "geen verschil"),
+      h("span", { class: "notitie" }, notities.join(" ")));
+  }));
+  return [
+    h("h2", {}, "Eigen beleid als reform"),
+    h("p", {}, "Een gemeente kan strenger zijn dan de landelijke eisen. Dat eigen beleid is een stukje YAML plus een OpenFisca-reform die bestaande eisen aanpast, zonder de bibliotheek te wijzigen."),
+    h("div", { class: "twee" },
+      h("div", { style: "display:flex;flex-direction:column;gap:12px" },
+        h("div", { class: "info" }, h("strong", {}, e.title + " (" + e.id + ")"), h("span", {}, e.reden),
+          h("span", { class: "hulp" }, "Landelijk: " + voorwaarden(oud)), h("span", { class: "hulp" }, "Eigen beleid: " + voorwaarden(e)),
+          h("span", { class: "hulp" }, "Bron: ", bronLink(e))),
+        h("button", { type: "button", class: "knop", style: "align-self:flex-start", disabled: ebBezig, onclick: rekenEigenBeleid },
+          ebBezig ? "Rekenen…" : eb ? "Reken opnieuw" : "Zet eigen beleid aan en reken")),
+      h("div", { style: "display:flex;flex-direction:column;gap:12px" },
+        h("h2", {}, "reforms/eigen_beleid.yaml"), h("pre", { class: "code" }, c.reform.yaml))),
+    h("h2", {}, "Effect van het eigen beleid per case"), effect];
+}
+
 function bibliotheek() {
   const groepen = {};
   for (const e of c.eisen) (groepen[e.source] ||= []).push(e);
   return h("div", { class: "bronnen" }, Object.entries(groepen).map(([b, es]) => h("div", {},
-    h("strong", {}, c.bronnen[b]?.url ? h("a", { href: c.bronnen[b].url, target: "_blank", rel: "noopener" }, es[0].source_name) : es[0].source_name),
-    es.map((e) => h("span", {}, (e.wet ? "Wet: " : "") + e.title + (e.article ? " (" + e.article + ")" : ""))))));
+    h("strong", {}, link(es[0].source_name, c.bronnen[b]?.url)),
+    es.map((e) => h("span", {}, (e.wet ? "Wet: " : "") + (ids.has(e.id) ? "Eigen beleid: " : "") + e.title + (e.article ? " (" + e.article + ")" : ""))))));
 }
 
 function render() {
@@ -71,7 +121,7 @@ function render() {
     h("div", { class: "twee" },
       h("div", { style: "display:flex;flex-direction:column;gap:12px" },
         h("h2", {}, "De wet in het model"),
-        h("div", { class: "info" }, h("strong", {}, da.titel + " (" + da.wet_naam + ", " + da.artikel + ")"), h("span", {}, da.omschrijving),
+        h("div", { class: "info" }, h("strong", {}, da.titel + " (", wetLink(da), ", " + da.artikel + ")"), h("span", {}, da.omschrijving),
           h("span", { class: "hulp" }, "In werking vanaf " + datum(da.in_werking_vanaf) + ". Rekendatum per jaar: 1 januari.")),
         h("p", {}, "Geldt de wet, dan komt de eis \"" + c.eisen.find((e) => e.wet === da.id).title + "\" in het bestek, op elk SEAL-niveau. Daarvoor is geen code nodig: alleen wetten.yaml en de datum in de parameter."),
         h("button", { type: "button", class: "knop", style: "align-self:flex-start", disabled: bezig, onclick: reken },
@@ -83,13 +133,14 @@ function render() {
     h("h2", {}, "De wetten in het model"),
     h("div", { class: "raster" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Verplichting"), h("th", {}, "Geldt als"), h("th", {}, "In werking"), h("th", {}, "Eisen"))),
       h("tbody", {}, c.wetten.map((w) => h("tr", {},
-        h("th", {}, w.titel, h("span", { class: "meta" }, w.wet_naam + ", " + w.artikel)),
+        h("th", {}, w.titel, h("span", { class: "meta" }, wetLink(w), ", " + w.artikel)),
         h("td", {}, Object.entries(w.voorwaarden).map(([k, v]) => {
           const q = c.vragen.find((x) => x.key === k);
           return (q?.short || k) + ": " + v.map((n) => q?.options.find((o) => o.naam === n)?.label ?? n).join(" of ");
         }).join(" · ")),
         h("td", {}, datum(w.in_werking_vanaf)),
         h("td", {}, w.eisen.join(", "))))))),
+    ...eigenBeleid(),
     h("h2", {}, "De bibliotheek, per bron"), bibliotheek(),
     h("h2", {}, "Parameters en aannames"),
     h("div", { class: "raster" }, h("table", {}, h("tbody", {},
@@ -102,7 +153,10 @@ function render() {
         h("td", {}, "parameters/soevereiniteit/" + r.var + ".yaml")))))),
     h("h2", {}, "Wat de tests bewaken"),
     h("ul", {},
-      h("li", {}, "Elke combinatie van antwoorden, met vier SEAL-niveaus en vijf toetsprofielen, geeft in OpenFisca dezelfde eisenset als de referentie-engine."),
+      h("li", {}, "Een vaste steekproef van antwoorden, plus elk antwoord op elke vraag apart, met vier SEAL-niveaus en vijf toetsprofielen, geeft in OpenFisca dezelfde eisenset als de referentie-engine."),
+      h("li", {}, "Een vraag heet relevant precies als een ander antwoord de eisenset verandert; de wizard slaat de rest over."),
+      h("li", {}, "B hoog en I hoog volgen uit de toets (vanaf " + c.parameters.hoog_vanaf + " van 5), niet uit een vraag aan de inkoper."),
+      h("li", {}, "De reform met eigen beleid rekent hetzelfde als de referentie-engine op de aangepaste bibliotheek, en verandert bij de vier cases alleen Purmerend."),
       h("li", {}, "Een eis die uit een wet volgt, heeft precies de voorwaarden van die wet en geldt op elk niveau."),
       h("li", {}, "Het wettelijk kader per case, en dat de Data Act in " + VOOR + " nog niet geldt en in " + NA + " wel."),
       h("li", {}, "De volledige classificatietoets (het voorbeeld en 400 willekeurige toetsen) geeft dezelfde B, I, V en proceskritikaliteit."),

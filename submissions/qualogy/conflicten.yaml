@@ -1,0 +1,817 @@
+# Conflictregels (stap 2c van de procesflow): waar behoefte, wet en eisen met elkaar botsen.
+#
+# De engine meldt een conflict, maar lost het nooit zelf op en laat de wet nooit wijken voor de
+# behoefte. Een mens past de invoer aan of legt een besluit vast; daarna rekent de engine opnieuw.
+# OpenFisca maakt per regel conflict_<id> (geraakt | mogelijk | niet) en conflict_<id>_reden
+# (openfisca_inkooptafel/conflicten.py).
+#
+# Per regel:
+#   patroon     verbod | keuze_tegen_eis | wet_tegen_wet | eis_tegen_aanbestedingsrecht | eis_tegen_markt
+#   als         lijst voorwaarden die allemaal moeten kloppen. Elke voorwaarde is één van:
+#                 {vraag: <key uit questions.yaml>, is: <antwoord of lijst>}
+#                 {eis: <id uit requirements.yaml>}      de eis staat in je bestek
+#                 {seal: <n>}                            het SEAL-niveau is n of hoger
+#                 {een_van: [<voorwaarden>]}             minstens één klopt
+#               Drie waarden: klopt alles, dan is het conflict geraakt; faalt er één, dan niet;
+#               anders is het mogelijk (hangt af van een open vraag of een eis die nog te doen is).
+#   type        blokkerend (alleen de behoefte aanpassen of stoppen) | voorwaardelijk (accepteren met
+#               naam en motivering, of de behoefte verkleinen) | afweging (naar jurist of FG; tot dan
+#               "nog te bepalen")
+#   bronnen     bron-ids uit data/sources.yaml; artikel: waar het op botst
+#   herkomst    de regel uit de conflictenlijst van het team (Excel versie 12, werkblad Conflicten)
+#
+# Een regel met een {eis: ...} die niet in de geladen bibliotheek staat, doet niet mee. Zo gaan
+# regels voor een extra bibliotheek (bijvoorbeeld een eigen maatregelenbibliotheek) vanzelf aan
+# zodra die bibliotheek geladen is, zonder codewijziging.
+#
+# Concept: de regels en de zekerheid zijn een voorstel van het team en nog niet door een jurist getoetst.
+
+conflicten:
+  # --- 1 Verbod: de behoefte vraagt iets wat een wet verbiedt ------------------
+  - id: C01
+    patroon: verbod
+    titel: Verboden AI-toepassing
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: ai_gebruik, is: scoren_of_emotieherkenning}
+    botst: EU AI Act tegen behoefte
+    bronnen: [ai-act]
+    artikel: art. 5 lid 1 (verboden praktijken)
+    type: blokkerend
+    melding: >-
+      Verboden AI-toepassing: sociale scoring, of emotieherkenning op het werk of in het onderwijs.
+      Niet aanbesteedbaar zoals gevraagd.
+    mag: Alleen de behoefte aanpassen of de inkoop stoppen.
+    oplossen: Opdrachtgever
+    zekerheid: hoog
+    herkomst: C01
+
+  - id: C02
+    patroon: verbod
+    titel: Biometrie
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: ai_gebruik, is: biometrie}
+    botst: EU AI Act tegen behoefte
+    bronnen: [ai-act]
+    artikel: art. 5 lid 1 en bijlage III punt 1
+    type: afweging
+    melding: Biometrie kan verboden zijn of hoog risico, afhankelijk van het doel en de context.
+    mag: Doorzetten naar jurist; de AI-eisen blijven "nog te bepalen" tot er een besluit is.
+    oplossen: Jurist of FG
+    zekerheid: middel
+    herkomst: C02
+
+  - id: C03
+    patroon: verbod
+    titel: Bijzondere persoonsgegevens
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: zeer_gevoelig, is: true}
+    botst: AVG tegen behoefte
+    bronnen: [avg]
+    artikel: art. 9 (verwerkingsverbod, tenzij uitzondering)
+    type: afweging
+    melding: >-
+      Bijzondere persoonsgegevens mogen alleen worden verwerkt met een uitzonderingsgrond.
+      Die moet vaststaan voor de aanbesteding.
+    mag: Uitzonderingsgrond laten vastleggen door de FG; daarna verder.
+    oplossen: FG
+    zekerheid: hoog
+    herkomst: C03
+
+  - id: C04
+    patroon: verbod
+    titel: Geautomatiseerde besluiten over burgers
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: ai_gebruik, is: beslissingen_over_burgers}
+      - {vraag: persoonsgegevens, is: true}
+    botst: AVG tegen behoefte
+    bronnen: [avg]
+    artikel: art. 22 (uitsluitend geautomatiseerde besluitvorming)
+    type: voorwaardelijk
+    melding: >-
+      Besluiten met rechtsgevolg voor burgers mogen niet uitsluitend geautomatiseerd worden
+      genomen, tenzij een uitzondering geldt.
+    mag: Menselijke tussenkomst als eis accepteren, of de behoefte aanpassen.
+    oplossen: FG en business
+    zekerheid: hoog
+    herkomst: C04
+
+  # --- 2 Keuze tegen eis: een keuze maakt een geldende eis zwaar of onhaalbaar -
+  - id: C05
+    patroon: keuze_tegen_eis
+    titel: Hoog-risico-AI
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: ai_gebruik, is: beslissingen_over_burgers}
+    botst: EU AI Act tegen behoefte
+    bronnen: [ai-act]
+    artikel: bijlage III punt 5 en art. 26
+    type: voorwaardelijk
+    melding: Hoog-risico-AI. Menselijk toezicht, logging, transparantie en monitoring gaan mee als eis.
+    mag: Accepteren met naam en motivering, of de behoefte verkleinen.
+    oplossen: Inkoper en business, met FG
+    zekerheid: hoog
+    herkomst: C05
+
+  - id: C06
+    patroon: keuze_tegen_eis
+    titel: Grondrechteneffectbeoordeling
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: ai_gebruik, is: beslissingen_over_burgers}
+      - {vraag: organisatie, is: [gemeente, rijk]}
+    botst: EU AI Act tegen planning
+    bronnen: [ai-act]
+    artikel: art. 27 (grondrechteneffectbeoordeling)
+    type: voorwaardelijk
+    melding: Een overheid die hoog-risico-AI inzet, moet vooraf een grondrechteneffectbeoordeling doen.
+    mag: Beoordeling inplannen voor ingebruikname en de resultaten in het bestek verwerken.
+    oplossen: Opdrachtgever en FG
+    zekerheid: hoog
+    herkomst: C06
+
+  - id: C07
+    patroon: keuze_tegen_eis
+    titel: AI-transparantie voor burgers
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: burgerportaal, is: true}
+    botst: EU AI Act tegen behoefte
+    bronnen: [ai-act]
+    artikel: art. 50 (transparantie)
+    type: voorwaardelijk
+    melding: Burgers moeten weten dat ze met een AI-systeem communiceren of door AI gemaakte inhoud zien.
+    mag: Transparantie als eis accepteren.
+    oplossen: Inkoper en business
+    zekerheid: hoog
+    herkomst: C07
+
+  - id: C08
+    patroon: keuze_tegen_eis
+    titel: AI-dienst en een EU-keten
+    als:
+      - {vraag: ai, is: true}
+      - {eis: AI-GEEN-TRAINING}
+      - {seal: 3}
+    botst: Soevereiniteitseisen (ECSF) tegen behoefte
+    bronnen: [ecsf]
+    artikel: eisen AI-GEEN-TRAINING en OPS-EU-BEHEER
+    type: voorwaardelijk
+    melding: >-
+      AI-diensten draaien vaak op modellen en infrastructuur buiten de EU. Geen training op eigen
+      data en beheer vanuit de EU kunnen het aanbod sterk beperken.
+    mag: Eisen accepteren en de markt verkennen, of de AI-functie afsplitsen en apart beoordelen.
+    oplossen: Inkoper en CISO
+    zekerheid: middel
+    herkomst: C08, herschreven naar onze ECSF-eisen
+
+  - id: C09
+    patroon: keuze_tegen_eis
+    titel: Keten deels buiten de EU bij een hoog SEAL-niveau
+    als:
+      - {vraag: doorgifte_buiten_eer, is: true}
+      - {seal: 3}
+    botst: Jurisdictietoets tegen behoefte
+    bronnen: [ecsf]
+    artikel: controle CTRL-JURISDICTIE
+    type: voorwaardelijk
+    melding: >-
+      De keten valt deels onder recht buiten de EU. Het SEAL-niveau is met maatregelen alleen
+      mogelijk niet haalbaar.
+    mag: "Kiezen: uitzondering met motivering, andere plaatsing, of niet passend."
+    oplossen: Inkoper en CISO
+    zekerheid: hoog
+    herkomst: C09, de jurisdictietoets als controle uit onze eigen lijst
+
+  - id: C10
+    patroon: keuze_tegen_eis
+    titel: Persoonsgegevens buiten de EER
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: doorgifte_buiten_eer, is: true}
+    botst: AVG tegen behoefte
+    bronnen: [avg]
+    artikel: hoofdstuk V (doorgifte buiten de EER)
+    type: voorwaardelijk
+    melding: Persoonsgegevens kunnen buiten de EER terechtkomen. Doorgifte mag alleen met passende waarborgen.
+    mag: Waarborgen als eis accepteren met motivering, of de gegevens binnen de EER houden.
+    oplossen: FG
+    zekerheid: hoog
+    herkomst: C10
+
+  - id: C11
+    patroon: keuze_tegen_eis
+    titel: Vitale organisatie met een keten buiten de EU
+    als:
+      - {een_van: [{vraag: onder_cbw, is: true}, {vraag: kritieke_entiteit, is: true}]}
+      - {vraag: cloud, is: true}
+      - {vraag: doorgifte_buiten_eer, is: true}
+    botst: Cbw en Wwke tegen behoefte
+    bronnen: [cbw, wwke]
+    artikel: zorgplicht en continuïteit
+    type: voorwaardelijk
+    melding: >-
+      Een essentiële of kritieke organisatie moet de keten beheersen. Een keten deels buiten de EU
+      maakt dat moeilijker aantoonbaar.
+    mag: Continuïteits- en exitmaatregelen als eis accepteren, of een andere plaatsing kiezen.
+    oplossen: CISO
+    zekerheid: middel
+    herkomst: C11
+
+  - id: C12
+    patroon: keuze_tegen_eis
+    titel: DPIA voor het bestek
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: zeer_gevoelig, is: true}
+    botst: AVG en DPIA-kader tegen planning
+    bronnen: [avg, dpia-framework]
+    artikel: art. 35 (DPIA)
+    type: voorwaardelijk
+    melding: >-
+      Waarschijnlijk is een DPIA verplicht. Die moet klaar zijn voordat het bestek vastligt, omdat er
+      eisen uit volgen.
+    mag: DPIA inplannen voor publicatie van het bestek.
+    oplossen: FG
+    zekerheid: hoog
+    herkomst: C12
+
+  - id: C13
+    patroon: keuze_tegen_eis
+    titel: Eigen sleutelbeheer tegen functies van de dienst
+    als:
+      - {eis: DATA-EIGEN-SLEUTELS}
+    botst: Soevereiniteitseis (ECSF) tegen functionele waarde
+    bronnen: [ecsf]
+    artikel: eis DATA-EIGEN-SLEUTELS tegen vraag 2.2 (wat moet de oplossing kunnen)
+    type: afweging
+    melding: Eigen sleutelbeheer kan functies van de dienst beperken, zoals zoeken, AI-functies of support op inhoud.
+    mag: Afwegen welke functies nodig zijn; de eis afzwakken naar gunningscriterium als het niet anders kan.
+    oplossen: Inkoper, business en CISO
+    zekerheid: middel
+    herkomst: C13, herschreven naar onze ECSF-eis
+
+  - id: C14
+    patroon: keuze_tegen_eis
+    titel: Aansluiten op IAM en logging via een reseller
+    als:
+      - {vraag: tussenpersoon, is: true}
+      - {vraag: leverancier_beheert_dienst, is: false}
+    botst: Aansluitverplichtingen (BIO2) tegen behoefte
+    bronnen: [bio2]
+    artikel: aansluiten op IAM, PAM en logging
+    type: voorwaardelijk
+    melding: >-
+      Bij licenties via een reseller kan de reseller de eisen over aansluiten op IAM, PAM en logging
+      niet waarmaken. Die horen bij de softwaremaker.
+    mag: Eisen richten op het product (open standaarden voor inloggen en logging) en niet op de reseller.
+    oplossen: Inkoper en architect
+    zekerheid: middel
+    herkomst: C14, herschreven naar BIO2
+
+  - id: C15
+    patroon: keuze_tegen_eis
+    titel: Archief mee bij vervanging
+    als:
+      - {vraag: vervanging, is: true}
+      - {vraag: archiefbescheiden, is: true}
+    botst: Archiefwet tegen behoefte
+    bronnen: [archiefwet]
+    artikel: bewaren en overbrengen
+    type: voorwaardelijk
+    melding: >-
+      Bij vervanging moeten archiefbescheiden compleet, authentiek en leesbaar mee. Een korte
+      overgangstermijn kan dat in gevaar brengen.
+    mag: Migratie-eisen voor het archief opnemen en de overgangstermijn daarop afstemmen.
+    oplossen: Archiefbeheer of DIV
+    zekerheid: middel
+    herkomst: C15
+
+  - id: C16
+    patroon: keuze_tegen_eis
+    titel: Testen en converteren met echte persoonsgegevens
+    als:
+      - {vraag: vervanging, is: true}
+      - {vraag: persoonsgegevens, is: true}
+    botst: AVG tegen behoefte
+    bronnen: [avg]
+    artikel: art. 5 en 6 (doelbinding, grondslag)
+    type: afweging
+    melding: >-
+      Conversie en testen met echte persoonsgegevens is ook verwerking. Testen met productiedata
+      vraagt een grondslag en waarborgen.
+    mag: Eisen voor testdata en conversie afspreken met de FG.
+    oplossen: FG
+    zekerheid: middel
+    herkomst: C16
+
+  - id: C17
+    patroon: keuze_tegen_eis
+    titel: Digitale toegankelijkheid
+    als:
+      - {vraag: burgerportaal, is: true}
+    botst: Wet digitale overheid tegen behoefte
+    bronnen: [wdo]
+    artikel: digitale toegankelijkheid
+    type: voorwaardelijk
+    melding: Websites en apps van de overheid moeten toegankelijk zijn. Een standaardproduct dat dat niet is, voldoet niet.
+    mag: Toegankelijkheid als eis opnemen en laten aantonen.
+    oplossen: Inkoper
+    zekerheid: hoog
+    herkomst: C17
+
+  - id: C18
+    patroon: keuze_tegen_eis
+    titel: Gesloten koppelvlakken
+    als:
+      - {vraag: koppelingen, is: true}
+      - {vraag: soort_inkoop, is: [licenties, applicatie]}
+    botst: Wet digitale overheid tegen behoefte
+    bronnen: [wdo, forum-standaardisatie]
+    artikel: pas toe of leg uit (open standaarden)
+    type: voorwaardelijk
+    melding: Een product met eigen, gesloten koppelvlakken botst met de verplichte open standaarden.
+    mag: Open standaarden eisen, of motiveren waarom niet (leg uit).
+    oplossen: Inkoper en architect
+    zekerheid: hoog
+    herkomst: C18
+
+  - id: C19
+    patroon: keuze_tegen_eis
+    titel: Interoperabiliteitsbeoordeling
+    als:
+      - {vraag: grensoverschrijdend, is: true}
+    botst: Interoperable Europe Act tegen planning
+    bronnen: [interoperable-europe-act]
+    artikel: interoperabiliteitsbeoordeling
+    type: voorwaardelijk
+    melding: >-
+      Bij nieuwe of vernieuwde systemen met grensoverschrijdende uitwisseling is een
+      interoperabiliteitsbeoordeling nodig voordat er besloten wordt.
+    mag: Beoordeling inplannen en de uitkomst in het bestek verwerken.
+    oplossen: Architect
+    zekerheid: middel
+    herkomst: C19
+
+  - id: C20
+    patroon: keuze_tegen_eis
+    titel: Registergegevens buiten de EU
+    als:
+      - {vraag: wettelijke_taak, is: true}
+      - {vraag: doorgifte_buiten_eer, is: true}
+    botst: Sectorwet tegen behoefte
+    bronnen: [sectorwet]
+    artikel: bijvoorbeeld Wet BRP, Wet BAG
+    type: afweging
+    melding: Een sectorwet kan eisen stellen aan toegang tot, plaats van en beheer over registergegevens.
+    mag: Laten toetsen welke eisen de sectorwet stelt.
+    oplossen: Jurist
+    zekerheid: laag
+    herkomst: C20
+
+  - id: C21
+    patroon: keuze_tegen_eis
+    titel: Wettelijke termijnen tijdens de overgang
+    als:
+      - {vraag: wettelijke_taak, is: true}
+      - {vraag: vervanging, is: true}
+    botst: Sectorwet tegen behoefte
+    bronnen: [sectorwet]
+    artikel: wettelijke termijnen
+    type: voorwaardelijk
+    melding: Tijdens de overgang moeten wettelijke termijnen, zoals actualiteit en terugmelding, gehaald blijven.
+    mag: Continuïteitseisen voor de overgangsperiode opnemen.
+    oplossen: Business en inkoper
+    zekerheid: middel
+    herkomst: C21
+
+  - id: C22
+    patroon: keuze_tegen_eis
+    titel: Meldplicht buitenlandse subsidies
+    als:
+      - {vraag: raming_boven_fsr, is: true}
+    botst: FSR tegen planning
+    bronnen: [fsr]
+    artikel: meldplicht buitenlandse subsidies
+    type: voorwaardelijk
+    melding: Inschrijvers moeten buitenlandse subsidies melden. Dat kan de procedure verlengen.
+    mag: Meldplicht opnemen en de planning daarop afstemmen.
+    oplossen: Inkoper en jurist
+    zekerheid: hoog
+    herkomst: C22
+
+  - id: C23
+    patroon: keuze_tegen_eis
+    titel: Clouddienst onder EU-zeggenschap
+    als:
+      - {vraag: cloud, is: true}
+      - {eis: STR-EU-ZEGGENSCHAP}
+    botst: Soevereiniteitseis (ECSF) tegen behoefte
+    bronnen: [ecsf]
+    artikel: eis STR-EU-ZEGGENSCHAP
+    type: voorwaardelijk
+    melding: >-
+      Bij SEAL-4 moet de dienstverlener onder EU-zeggenschap staan. Een publieke clouddienst past
+      alleen als scheiding, regie, sleutels en exit aantoonbaar zijn geregeld.
+    mag: Aantoonbaarheid eisen, of een andere plaatsing kiezen voor de zwaarste onderdelen.
+    oplossen: Inkoper en CISO
+    zekerheid: hoog
+    herkomst: C23, herschreven naar onze ECSF-eis
+
+  - id: C24
+    patroon: keuze_tegen_eis
+    titel: Ketenzorgplicht via een reseller
+    als:
+      - {vraag: onder_cbw, is: true}
+      - {vraag: soort_inkoop, is: [licenties, applicatie]}
+      - {vraag: leverancier_beheert_dienst, is: false}
+    botst: Cbw tegen behoefte
+    bronnen: [cbw]
+    artikel: zorgplicht voor de toeleveringsketen
+    type: voorwaardelijk
+    melding: De zorgplicht voor de keten moet worden doorgelegd. Een reseller kan die verplichtingen vaak niet dragen.
+    mag: Ketenafspraken richten op de softwaremaker en de beheerpartij.
+    oplossen: CISO en inkoper
+    zekerheid: middel
+    herkomst: C24
+
+  # --- 3 Wet tegen wet: twee geldende bronnen trekken een andere kant op -------
+  - id: C25
+    patroon: wet_tegen_wet
+    titel: Zo kort mogelijk bewaren tegen bewaarplicht
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: archiefbescheiden, is: true}
+    botst: AVG tegen Archiefwet
+    bronnen: [avg, archiefwet]
+    artikel: AVG art. 5 lid 1 onder e tegen de bewaarplicht
+    type: afweging
+    melding: De AVG vraagt niet langer bewaren dan nodig, de Archiefwet vraagt bewaren en overbrengen.
+    mag: Bewaartermijnen per gegevenssoort vastleggen en in het contract opnemen.
+    oplossen: Jurist of FG, met archiefbeheer
+    zekerheid: hoog
+    spanningsas: bewaren
+    herkomst: C25
+
+  - id: C26
+    patroon: wet_tegen_wet
+    titel: Openbaar maken tegen afschermen
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: organisatie, is: [gemeente, rijk]}
+    botst: AVG tegen Woo
+    bronnen: [avg, woo]
+    artikel: openbaarmaking tegen bescherming
+    type: afweging
+    melding: >-
+      Openbaarmaking en bescherming van persoonsgegevens kunnen botsen. De Woo kent
+      uitzonderingsgronden, maar de leverancier moet vinden en weglakken mogelijk maken.
+    mag: Eisen voor zoeken, exporteren en weglakken opnemen.
+    oplossen: Jurist of FG
+    zekerheid: hoog
+    spanningsas: openbaarheid
+    herkomst: C26
+
+  - id: C27
+    patroon: wet_tegen_wet
+    titel: Verwijderen tegen teruggeven bij exit
+    als:
+      - {vraag: leverancier_beheert_dienst, is: true}
+      - {vraag: persoonsgegevens, is: true}
+      - {vraag: archiefbescheiden, is: true}
+    botst: AVG tegen Handreiking exit en Archiefwet
+    bronnen: [avg, handreiking-exit, archiefwet]
+    artikel: verwijderen tegen teruggeven bij einde contract
+    type: afweging
+    melding: Bij exit moet de leverancier gegevens verwijderen, maar ook volledig teruggeven en het archief overdragen.
+    mag: "Volgorde vastleggen: eerst teruggeven en overdragen, dan aantoonbaar verwijderen."
+    oplossen: FG en contractmanager
+    zekerheid: hoog
+    spanningsas: bewaren
+    herkomst: C27
+
+  - id: C28
+    patroon: wet_tegen_wet
+    titel: Minimale verwerking tegen logging
+    als:
+      - {vraag: persoonsgegevens, is: true}
+      - {eis: SEC-LOGGING}
+    botst: AVG tegen Cbw en BIO2
+    bronnen: [avg, cbw, bio2]
+    artikel: minimale gegevensverwerking tegen logging en onderzoek
+    type: afweging
+    melding: Logging en forensisch onderzoek raken de privacy van gebruikers en burgers.
+    mag: Doel, inhoud, bewaartermijn en toegang tot logs vastleggen.
+    oplossen: FG en CISO
+    zekerheid: hoog
+    spanningsas: toegang
+    herkomst: C28, gekoppeld aan onze eis SEC-LOGGING
+
+  - id: C29
+    patroon: wet_tegen_wet
+    titel: Biastoetsing tegen het verwerkingsverbod
+    als:
+      - {vraag: ai, is: true}
+      - {vraag: zeer_gevoelig, is: true}
+    botst: AI Act tegen AVG
+    bronnen: [ai-act, avg]
+    artikel: datakwaliteit en biastoetsing tegen art. 9 AVG
+    type: afweging
+    melding: Toetsen op bias kan gebruik van bijzondere persoonsgegevens vragen, wat de AVG beperkt.
+    mag: Laten beoordelen onder welke waarborgen dat mag.
+    oplossen: FG en jurist
+    zekerheid: middel
+    spanningsas: toegang
+    herkomst: C29
+
+  - id: C30
+    patroon: wet_tegen_wet
+    titel: Overstappen tegen in de EU houden
+    als:
+      - {eis: DA-OVERSTAPPEN}
+      - {eis: DATA-ALLES-IN-EU}
+    botst: Data Act tegen soevereiniteitseis (ECSF)
+    bronnen: [data-act, ecsf]
+    artikel: overstappen naar elke aanbieder (art. 23) tegen eis DATA-ALLES-IN-EU
+    type: afweging
+    melding: Het recht om over te stappen mag het SEAL-niveau niet ondergraven.
+    mag: Eisen dat ook een nieuwe aanbieder aan het SEAL-niveau voldoet.
+    oplossen: Inkoper en CISO
+    zekerheid: middel
+    spanningsas: locatie
+    herkomst: C30, herschreven naar onze ECSF-eis
+
+  - id: C31
+    patroon: wet_tegen_wet
+    titel: Open standaard tegen merkneutraal
+    als:
+      - {vraag: koppelingen, is: true}
+    botst: Wet digitale overheid tegen Aanbestedingswet
+    bronnen: [wdo, aanbestedingswet]
+    artikel: open standaard voorschrijven tegen geen merk voorschrijven
+    type: afweging
+    melding: Open standaarden zijn toegestaan als ze functioneel zijn geformuleerd, niet als product of merk.
+    mag: Standaard noemen, geen product; bij twijfel als gunningscriterium.
+    oplossen: Inkoper
+    zekerheid: middel
+    spanningsas: techniek
+    herkomst: C31
+
+  - id: C32
+    patroon: wet_tegen_wet
+    titel: Vindbaar houden tegen eigen sleutels
+    als:
+      - {eis: WOO-VINDBAAR}
+      - {eis: DATA-EIGEN-SLEUTELS}
+    botst: Woo tegen soevereiniteitseis (ECSF)
+    bronnen: [woo, ecsf]
+    artikel: vindbaar houden tegen versleuteling met eigen sleutels
+    type: afweging
+    melding: >-
+      Versleuteling met eigen sleutels mag het vinden en leveren van documenten voor Woo-verzoeken
+      niet onmogelijk maken.
+    mag: Eisen dat zoeken en exporteren werkt binnen het sleutelbeheer.
+    oplossen: Inkoper en informatiebeheer
+    zekerheid: middel
+    spanningsas: openbaarheid
+    herkomst: C32, herschreven naar onze eisen
+
+  - id: C33
+    patroon: wet_tegen_wet
+    titel: Gesloten bestandsformaten
+    als:
+      - {vraag: archiefbescheiden, is: true}
+      - {vraag: soort_inkoop, is: [licenties, applicatie]}
+    botst: Archiefwet tegen behoefte
+    bronnen: [archiefwet]
+    artikel: duurzaam toegankelijk bewaren
+    type: voorwaardelijk
+    melding: Gesloten bestandsformaten bemoeilijken duurzame toegankelijkheid en overbrenging.
+    mag: Open of duurzame formaten en export eisen.
+    oplossen: Archiefbeheer of DIV
+    zekerheid: middel
+    spanningsas: techniek
+    herkomst: C33
+
+  - id: C34
+    patroon: wet_tegen_wet
+    titel: Meldtermijnen in de inkoopvoorwaarden
+    als:
+      - {vraag: onder_cbw, is: true}
+      - {vraag: organisatie, is: [gemeente, rijk]}
+    botst: Cbw tegen GIBIT of ARBIT
+    bronnen: [cbw, gibit, arbit]
+    artikel: meldtermijnen voor incidenten
+    type: afweging
+    melding: De meldtermijnen voor de leverancier in de inkoopvoorwaarden moeten aansluiten op de meldplicht uit de Cbw.
+    mag: Controleren en zo nodig een kortere termijn als aanvulling opnemen.
+    oplossen: Contractmanager en CISO
+    zekerheid: middel
+    herkomst: C34
+
+  - id: C35
+    patroon: wet_tegen_wet
+    titel: Dubbele eisen over de plaats van gegevens
+    als:
+      - {eis: DATA-EER}
+      - {eis: DATA-ALLES-IN-EU}
+    botst: VNG-handreiking cloud tegen soevereiniteitseis (ECSF)
+    bronnen: [vng-bestek-cloud, ecsf]
+    artikel: overlappende eisen DATA-EER en DATA-ALLES-IN-EU
+    type: afweging
+    melding: >-
+      Beide bronnen geven een eis over de plaats van gegevens, met een andere reikwijdte (EER of EU,
+      persoonsgegevens of alles). Dubbele of tegenstrijdige eisen maken het bestek onduidelijk.
+    mag: Eén formulering kiezen; de tool toont beide met bron.
+    oplossen: Inkoper
+    zekerheid: middel
+    herkomst: C35, herschreven naar onze eisen
+
+  - id: C36
+    patroon: wet_tegen_wet
+    titel: Rijksbreed cloudbeleid
+    als:
+      - {vraag: organisatie, is: rijk}
+      - {vraag: cloud, is: true}
+    botst: Rijksbreed cloudbeleid tegen behoefte
+    bronnen: [rijks-cloudbeleid]
+    artikel: voorwaarden voor cloudgebruik door het Rijk
+    type: afweging
+    melding: >-
+      Het rijksbrede cloudbeleid kan aanvullende voorwaarden stellen aan het gebruik van
+      clouddiensten, afhankelijk van de gegevens.
+    mag: Laten toetsen welke voorwaarden gelden en ze als eis opnemen.
+    oplossen: CISO en jurist
+    zekerheid: laag
+    herkomst: C36
+
+  - id: C37
+    patroon: wet_tegen_wet
+    titel: Beëindiging en overstapkosten in de inkoopvoorwaarden
+    als:
+      - {vraag: cloud, is: true}
+      - {vraag: organisatie, is: [gemeente, rijk]}
+    botst: Data Act tegen GIBIT of ARBIT
+    bronnen: [data-act, gibit, arbit]
+    artikel: beëindiging en overstapkosten
+    type: afweging
+    melding: >-
+      Bepalingen over beëindiging en overstapkosten in de inkoopvoorwaarden mogen de overstaprechten
+      uit de Data Act niet beperken.
+    mag: Controleren en zo nodig aanvullen of afwijken.
+    oplossen: Contractmanager en jurist
+    zekerheid: middel
+    herkomst: C37
+
+  # --- 4 Eis tegen aanbestedingsrecht: een eis sluit leveranciers onnodig uit --
+  - id: C38
+    patroon: eis_tegen_aanbestedingsrecht
+    titel: EU-zeggenschap als knock-out
+    als:
+      - {eis: STR-EU-ZEGGENSCHAP}
+    botst: Soevereiniteitseis (ECSF) tegen Aanbestedingswet
+    bronnen: [ecsf, aanbestedingswet]
+    artikel: eis STR-EU-ZEGGENSCHAP tegen gelijke behandeling
+    type: afweging
+    melding: >-
+      Leveranciers uitsluiten op vestiging of zeggenschap buiten de EU vraagt een stevige
+      rechtvaardiging en kan botsen met gelijke behandeling en internationale afspraken.
+    mag: Rechtvaardiging laten vastleggen door een jurist, of omzetten naar gunningscriterium.
+    oplossen: Jurist
+    zekerheid: middel
+    herkomst: C38, herschreven naar onze ECSF-eis
+
+  - id: C40
+    patroon: eis_tegen_aanbestedingsrecht
+    titel: Specifiek certificaat zonder alternatief
+    als:
+      - {eis: SEC-CERTIFICERING}
+    botst: BIO2 tegen Aanbestedingswet
+    bronnen: [bio2, aanbestedingswet]
+    artikel: eis SEC-CERTIFICERING
+    type: voorwaardelijk
+    melding: Een specifiek certificaat eisen zonder gelijkwaardig alternatief sluit onnodig uit.
+    mag: '"Of gelijkwaardig" toevoegen.'
+    oplossen: Inkoper
+    zekerheid: hoog
+    herkomst: C40, herschreven naar onze eis
+
+  - id: C42
+    patroon: eis_tegen_aanbestedingsrecht
+    titel: Aansluiten op het eigen landschap
+    als:
+      - {een_van: [{eis: SEC-IAM}, {eis: SEC-LOGGING}]}
+    botst: Aansluitverplichtingen (BIO2) tegen Aanbestedingswet
+    bronnen: [bio2, aanbestedingswet]
+    artikel: eisen SEC-IAM en SEC-LOGGING
+    type: voorwaardelijk
+    melding: Aansluiten op het eigen landschap mag niet worden geformuleerd als een specifiek product of merk.
+    mag: Functioneel formuleren, met open standaarden voor inloggen en logging.
+    oplossen: Inkoper en architect
+    zekerheid: hoog
+    herkomst: C42, herschreven naar onze eisen
+
+  # --- 5 Eis tegen markt: niemand kan het leveren ------------------------------
+  - id: C44
+    patroon: eis_tegen_markt
+    titel: CRA-eisen voor ze gelden
+    als:
+      - {eis: CRA-CONFORMITEIT}
+    botst: Cyber Resilience Act tegen markt
+    bronnen: [cra]
+    artikel: producteisen en CE-markering vanaf 11 december 2027
+    type: voorwaardelijk
+    melding: >-
+      De producteisen en CE-markering gelden pas vanaf 11 december 2027. Ze nu als harde eis stellen
+      kan het aanbod beperken.
+    mag: Eisen dat de leverancier aantoont hoe hij uiterlijk dan voldoet, of als gunningscriterium.
+    oplossen: Inkoper
+    zekerheid: hoog
+    herkomst: C44
+
+  - id: C45
+    patroon: eis_tegen_markt
+    titel: Open source zonder fabrikant
+    als:
+      - {vraag: soort_inkoop, is: applicatie}
+      - {eis: TECH-OPEN-SOURCE}
+    botst: Cyber Resilience Act tegen open source
+    bronnen: [cra]
+    artikel: plichten voor fabrikanten
+    type: afweging
+    melding: >-
+      Bij open source zonder commerciële fabrikant neemt niemand de CRA-plichten op zich. Wie de
+      plichten draagt, moet in het contract.
+    mag: Laten vastleggen welke partij als fabrikant of beheerder optreedt.
+    oplossen: Inkoper en jurist
+    zekerheid: middel
+    herkomst: C45, gekoppeld aan onze eis TECH-OPEN-SOURCE
+
+  - id: C46
+    patroon: eis_tegen_markt
+    titel: Volledig Europese keten
+    als:
+      - {vraag: cloud, is: true}
+      - {eis: OPS-EU-BEHEER}
+      - {eis: DATA-ALLES-IN-EU}
+    botst: Soevereiniteitseisen (ECSF) tegen markt
+    bronnen: [ecsf]
+    artikel: eisen OPS-EU-BEHEER en DATA-ALLES-IN-EU
+    type: voorwaardelijk
+    melding: Een volledig Europese keten, inclusief beheer, support, metadata en logs, kan het aanbod sterk beperken.
+    mag: Markttoets doen; bij te weinig aanbod de eis bij een onderdeel leggen of naar gunning.
+    oplossen: Inkoper
+    zekerheid: middel
+    herkomst: C46, herschreven naar onze ECSF-eisen
+
+  - id: C47
+    patroon: eis_tegen_markt
+    titel: Eigen sleutels bij een SaaS-dienst
+    als:
+      - {vraag: soort_inkoop, is: saas}
+      - {eis: DATA-EIGEN-SLEUTELS}
+    botst: Soevereiniteitseis (ECSF) tegen markt
+    bronnen: [ecsf]
+    artikel: eis DATA-EIGEN-SLEUTELS
+    type: voorwaardelijk
+    melding: Eigen sleutels (BYOK of HYOK, eventueel met een HSM) worden niet door elke SaaS-leverancier ondersteund.
+    mag: Markttoets doen; bij te weinig aanbod beperken tot de zwaarste onderdelen.
+    oplossen: Inkoper en CISO
+    zekerheid: middel
+    herkomst: C47, herschreven naar onze ECSF-eis
+
+  - id: C48
+    patroon: eis_tegen_markt
+    titel: Toegankelijk standaardproduct
+    als:
+      - {vraag: burgerportaal, is: true}
+      - {vraag: soort_inkoop, is: [licenties, applicatie, saas]}
+    botst: Wet digitale overheid tegen markt
+    bronnen: [wdo]
+    artikel: digitale toegankelijkheid
+    type: voorwaardelijk
+    melding: Niet elk standaardproduct is volledig toegankelijk.
+    mag: Toegankelijkheidsverklaring of onderzoek eisen en een verbetertermijn afspreken.
+    oplossen: Inkoper
+    zekerheid: middel
+    herkomst: C48
+
+# Regels uit de conflictenlijst van het team die (nog) niet meedoen, met de reden.
+niet_opgenomen:
+  - id: C39
+    reden: >-
+      Gaat over een voorkeur voor Nederland als locatie. Onze eisenbibliotheek heeft zo'n eis niet,
+      dus het conflict kan niet ontstaan. Gaat vanzelf mee als een bibliotheek met die eis wordt geladen
+      en de regel wordt toegevoegd.
+  - id: C41
+    reden: >-
+      Open source als harde eis. Bij ons is TECH-OPEN-SOURCE al een gunningscriterium, dus dit conflict
+      is in de bibliotheek opgelost.
+  - id: C43
+    reden: >-
+      Stapeling van knock-out-eisen bij een opdracht onder de Europese drempel. Daarvoor is de vraag naar
+      het bedrag (6.2) en een vastgestelde drempel voor "veel" eisen nodig; die zitten nog niet in de tool.
+      De controle CTRL-PROPORTIONALITEIT dekt het onderwerp nu als stap voor de inkoper.

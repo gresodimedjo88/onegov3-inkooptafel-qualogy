@@ -211,3 +211,63 @@ sources:
     origin: challenge-brief
     url: https://www.dictu.nl/sites/default/files/bestanden/website/DICTU%20Toetsingsinstrument%20Soevereiniteit%20Clouddiensten%20v1.0.1.pdf
     notes: Instrument to score cloud services on digital sovereignty, for use in tenders.
+
+  # Added by team Qualogy (origin: team).
+  - id: wdo
+    name: Wet digitale overheid (Wdo), incl. Besluit digitale toegankelijkheid overheid
+    category: nl-law
+    origin: team
+    url: https://www.eerstekamer.nl/wetsvoorstel/34972_wet_digitale_overheid
+    notes: Mandatory standards for electronic traffic (e.g. HTTPS/HSTS) and digital accessibility (WCAG via EN 301 549).
+  - id: interoperable-europe-act
+    name: Interoperable Europe Act (Regulation (EU) 2024/903)
+    category: eu-law
+    origin: team
+    url: https://eur-lex.europa.eu/eli/reg/2024/903/oj
+    notes: Interoperability assessment for new or substantially changed trans-European digital public services.
+  - id: sectorwet
+    name: Sectorwet van de ondersteunde wettelijke taak (bijv. Wet BAG, Wet BRP)
+    category: nl-law
+    origin: team
+    url: https://wetten.overheid.nl/
+    notes: Placeholder; name the specific law per case.
+  - id: wgbo
+    name: Wet op de geneeskundige behandelingsovereenkomst (WGBO, BW boek 7 titel 7 afd. 5)
+    category: nl-law
+    origin: team
+    url: https://wetten.overheid.nl/BWBR0005290
+    notes: Medical record keeping and retention (art. 7:454 BW).
+  - id: nen-7510
+    name: NEN 7510 Informatiebeveiliging in de zorg
+    category: framework
+    origin: team
+    url: https://www.nen.nl/
+    notes: Mandatory for healthcare providers in the Netherlands; paid standard, reference only.
+  - id: aanbestedingswet
+    name: Aanbestedingswet 2012
+    category: procurement
+    origin: team
+    url: https://wetten.overheid.nl/BWBR0032203
+  - id: gids-proportionaliteit
+    name: Gids Proportionaliteit (3e herziening, 2021)
+    category: procurement
+    origin: team
+    url: https://www.pianoo.nl/nl/regelgeving/gids-proportionaliteit
+    notes: Guideline made binding through the Aanbestedingsbesluit; deviate only with motivation.
+  - id: fsr
+    name: Verordening buitenlandse subsidies (FSR, Regulation (EU) 2022/2560)
+    category: eu-law
+    origin: team
+    url: https://single-market-economy.ec.europa.eu/single-market/public-procurement/foreign-subsidies-regulation/foreign-subsidies-regulation-fsr-public-procurement-procedures_en
+    notes: Notification duty for bidders in procurements from EUR 250 million.
+  - id: arbit
+    name: ARBIT-2022 (Algemene Rijksvoorwaarden bij IT-overeenkomsten)
+    category: procurement
+    origin: team
+    url: null
+    notes: Adopted 22 August 2022; official link still to add.
+  - id: forum-standaardisatie
+    name: Lijst open standaarden 'pas toe of leg uit' (Forum Standaardisatie)
+    category: policy
+    origin: team
+    url: https://lijsten.forumstandaardisatie.nl/lijsten/open-standaarden

@@ -12,11 +12,26 @@ profile:
 scope:
   soort_inkoop: hosting
   leverancier_beheert_dienst: true
-  persoonsgegevens: true
-  hooggerubriceerd: true
+  cloud: true
+  tussenpersoon: false
+  vervanging: true      # overname 126 applicaties
+  langlopend: true      # tot 13 jaar
+  raming_boven_fsr: false # ca. 153 mln
+  organisatie: gemeente
+  burgerportaal: true   # publicatie van applicaties op internet
+  koppelingen: true
+  grensoverschrijdend: false
   gedeeld_gebruik: false
-  ai: null
-  # Legal context (our assumption): Amsterdam falls under the Cbw, and the tender asks for
-  # hosting in the supplier's own data centre, so data stays in the EEA.
-  cbw_entiteit: true
-  doorgifte_buiten_eer: false
+  offline_gebruik: false
+  ai: null              # innovatie inclusief AI: nog onbekend
+  ai_gebruik: null
+  persoonsgegevens: true
+  zeer_gevoelig: true
+  zorg: false
+  archiefbescheiden: null  # 126 applicaties: per applicatie verschillend
+  doorgifte_buiten_eer: false  # hosting in het eigen datacenter van de leverancier
+  hoge_burgerimpact: true
+  wettelijke_taak: true
+  kritiek_proces: true   # aanname: hosting raakt processen op de IBD-lijst
+  onder_cbw: true
+  kritieke_entiteit: null

@@ -28,6 +28,15 @@ def eisen() -> list[dict]:
     return _load(SUBMISSION / "requirements.yaml")["requirements"]
 
 
+def controles() -> list[dict]:
+    """Toetsen op de eisenset als geheel (aanbestedingsrecht): geen eisen, wel stappen voor de inkoper."""
+    return _load(SUBMISSION / "requirements.yaml").get("controles", [])
+
+
+def niet_meegenomen() -> list[dict]:
+    return _load(SUBMISSION / "requirements.yaml").get("niet_meegenomen", [])
+
+
 @cache
 def vragen() -> list[dict]:
     return _load(SUBMISSION / "questions.yaml")["questions"]
@@ -48,6 +57,31 @@ def wetten() -> list[dict]:
     return _load(SUBMISSION / "wetten.yaml")["wetten"]
 
 
+@cache
+def seal_routes() -> dict:
+    return _load(SUBMISSION / "seal_routes.yaml")
+
+
+@cache
+def conflicten() -> list[dict]:
+    return _load(SUBMISSION / "conflicten.yaml")["conflicten"]
+
+
+def conflicten_niet_opgenomen() -> list[dict]:
+    return _load(SUBMISSION / "conflicten.yaml").get("niet_opgenomen", [])
+
+
+def reform(name: str) -> dict:
+    return _load(PACKAGE / "reforms" / f"{name}.yaml")
+
+
+def eisen_met(wijzigingen: list[dict]) -> list[dict]:
+    """De bibliotheek met eigen beleid erin: per gewijzigde eis de velden uit de wijziging."""
+    per_id = {w["id"]: w for w in wijzigingen}
+    return [{**e, **{k: v for k, v in per_id[e["id"]].items() if k != "reden"}} if e["id"] in per_id else e
+            for e in eisen()]
+
+
 def naam(waarde) -> str:
     """Een antwoord uit een YAML-bestand als geldige Python/OpenFisca-naam: '8-werkuren' -> 'n8_werkuren'."""
     s = re.sub(r"[^a-z0-9]+", "_", str(waarde).lower()).strip("_")
@@ -60,3 +94,7 @@ def eis_variabele(eis_id: str) -> str:
 
 def wet_variabele(wet_id: str) -> str:
     return "wet_" + naam(wet_id)
+
+
+def conflict_variabele(conflict_id: str) -> str:
+    return "conflict_" + naam(conflict_id)

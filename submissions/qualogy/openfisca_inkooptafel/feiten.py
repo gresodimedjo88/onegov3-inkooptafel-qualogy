@@ -54,28 +54,29 @@ class seal_niveau(Variable):
     default_value = 0
     entity = Inkoop
     definition_period = DateUnit.YEAR
-    label = "Indicatief SEAL-niveau van de DACC-matrix (1-4); 0 = weet ik niet"
+    label = "Het SEAL-niveau dat de inkoper vastlegt (1-4); 0 = nog niet vastgelegd"
 
 
 class seal_gebruikt(Variable):
     value_type = int
     entity = Inkoop
     definition_period = DateUnit.YEAR
-    label = "SEAL-niveau waarmee gerekend wordt (bij 'weet ik niet' de aanname)"
+    label = "SEAL-niveau waarmee gerekend wordt: vastgelegd, anders het voorstel van de routes, anders de aanname"
 
     def formula(inkoop, period, parameters):
         niveau = inkoop("seal_niveau", period)
-        return np.where(niveau == 0, parameters(period).aannames.seal_bij_onbekend, niveau)
+        voorstel = inkoop("seal_voorstel", period)
+        return np.select([niveau > 0, voorstel > 0], [niveau, voorstel], parameters(period).aannames.seal_bij_onbekend)
 
 
 class seal_is_aanname(Variable):
     value_type = bool
     entity = Inkoop
     definition_period = DateUnit.YEAR
-    label = "Het SEAL-niveau is een aanname (de inkoper wist het niet)"
+    label = "Het SEAL-niveau is een aanname: niet vastgelegd en geen route kan iets voorstellen"
 
     def formula(inkoop, period):
-        return inkoop("seal_niveau", period) == 0
+        return (inkoop("seal_niveau", period) == 0) & (inkoop("seal_voorstel", period) == 0)
 
 
 class leveranciersafhankelijk(Variable):

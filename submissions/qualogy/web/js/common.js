@@ -65,8 +65,18 @@ export const KEYS = { WIZARD_KEY, TOETS_KEY };
 // Een nieuwe wizardstaat, gevuld met een case.
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
-           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false };
+           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false,
+           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {}, functioneel: {}, filter: {} };
 }
+
+// De functionele behoefte (procesflow 0.3: 1.2, 1.3, 2.2 en 5.2). Vrije tekst: komt bovenaan het pakket,
+// maar stuurt geen eisen of conflicten aan. Geen OpenFisca, geen taalmodel.
+export const FUNCTIONEEL = [
+  { id: "F-01", key: "probleem", nr: "1.2", label: "Welk probleem lossen we op, en voor wie?", titel: "Probleem en doelgroep" },
+  { id: "F-02", key: "doelen", nr: "1.3", label: "Welke doelen moet de oplossing halen?", titel: "Doelen" },
+  { id: "F-03", key: "functies", nr: "2.2", label: "Wat moet de oplossing kunnen?", titel: "Functies" },
+  { id: "F-04", key: "overstap", nr: "5.2", label: "Hoe snel willen we kunnen overstappen, en wat moet mee?", titel: "Overstap en exit" },
+];
 
 export async function wizardStaat() {
   const c = await inhoud();
@@ -75,7 +85,9 @@ export async function wizardStaat() {
 
 // De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
 export function wizardInvoer(s, toets) {
-  const inv = { seal_niveau: s.seal, ...s.scope };
+  const inv = { seal_niveau: s.seal, ...s.scope, dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
+  for (const [k, n] of Object.entries(s.sovMin || {})) if (n !== null && n !== undefined) inv["seal_min_sov_" + k] = n;
+  for (const [k, n] of Object.entries(s.inschrijving || {})) if (n !== null && n !== undefined) inv["inschrijving_sov_" + k] = n;
   if (s.volledig && toets) Object.assign(inv, toets.invoer);
   else Object.assign(inv, { oordeel_proceseigenaar: s.kort.pk, beschikbaarheid_kort: s.kort.b,
                             integriteit_kort: s.kort.i, vertrouwelijkheid_kort: s.kort.v });
@@ -89,10 +101,55 @@ export function uitvoerVariabelen(c) {
   return ["seal_gebruikt", "seal_is_aanname", "proceskritikaliteit", "proceskritikaliteit_reden", "beschikbaarheid",
           "integriteit", "vertrouwelijkheid", "beschikbaarheid_bepaald_door", "integriteit_bepaald_door",
           "vertrouwelijkheid_bepaald_door", "leveranciersafhankelijk",
-          ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).map((k) => "seal_sov_" + k),
+          ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).flatMap((k) => ["seal_sov_" + k, "seal_sov_" + k + "_standaard"]),
+          "dacc_k", "dacc_d", "dacc_k_voorstel", "dacc_d_voorstel", "dacc_k_voorstel_reden", "dacc_d_voorstel_reden",
+          "toets_k", "toets_d", "seal_route_toets", "seal_route_dacc", "seal_voorstel", "seal_voorstel_route",
+          "seal_routes_verschil", "seal_motivering_nodig", "seal_herkomst",
+          ...Object.keys(c.doelen).flatMap((k) => ["sov_" + k + "_knockout", "sov_" + k + "_weging", "inschrijving_sov_" + k + "_onder_minimum", "inschrijving_sov_" + k + "_punten"]),
+          "sov_knockouts", "sov_score_max", "inschrijving_compleet", "inschrijving_afgewezen", "inschrijving_score",
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
-          ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan"];
+          ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
+          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant),
+          ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
+}
+
+// Stap 2c: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
+export function conflictenVan(c, res) {
+  const geraakt = c.conflicten.filter((k) => res[k.var] === "geraakt");
+  const mogelijk = c.conflicten.filter((k) => res[k.var] === "mogelijk").map((k) => ({ conflict: k, reden: res[k.var + "_reden"] }));
+  return { geraakt, mogelijk };
+}
+
+export const CONFLICT_TYPE = {
+  blokkerend: ["Blokkerend", "Alleen de behoefte aanpassen of de inkoop stoppen. Er is geen knop om door te gaan."],
+  voorwaardelijk: ["Voorwaardelijk", "Accepteren met naam en motivering (de extra eisen blijven staan), of de behoefte verkleinen."],
+  afweging: ["Afweging", "Doorzetten naar wie het oplost. Tot er een besluit is, staat het conflict op “nog te bepalen”."],
+};
+
+// De vraag (key) achter een open voorwaarde van een conflict: "ai", "eis:X", "seal:3" of "een_van:a|b".
+export function conflictVraag(c, reden) {
+  if (reden.startsWith("eis:")) return null;
+  if (reden.startsWith("een_van:")) return reden.slice(8).split("|").find((k) => !k.includes(":")) || null;
+  return reden.includes(":") ? null : reden;
+}
+
+// Waarom een conflict nog maar mogelijk is (tekst; de status komt van OpenFisca).
+export function conflictOpen(c, reden) {
+  if (reden.startsWith("eis:")) {
+    const e = c.eisen.find((x) => x.id === reden.slice(4));
+    return "Hangt af van de eis “" + (e ? e.title : reden.slice(4)) + "”, die nog te doen is.";
+  }
+  const key = conflictVraag(c, reden);
+  return key ? "Hangt af van de vraag: “" + vraag(c, key).label + "”" : "Hangt af van een open vraag.";
+}
+
+// Het besluit bij een geraakt conflict, of wat er nog moet gebeuren.
+export function besluitTekst(k, b) {
+  if (k.type === "blokkerend") return "Blokkeert de inkoop: pas de behoefte aan of stop de inkoop.";
+  if (!b || !b.naam || !b.motivering) return "Nog te bepalen door " + k.oplossen + ".";
+  const keuze = { accepteren: "Geaccepteerd: de extra eisen blijven staan", verkleinen: "Behoefte verkleind", besluit: "Besluit" }[b.keuze] || "Besluit";
+  return keuze + " (" + b.naam + "): " + b.motivering;
 }
 
 // Splits de eisen naar status. Geeft {in, open, uit} met per eis {eis, reden}.
@@ -130,7 +187,56 @@ export function wetUitleg(c, res, w) {
   return (eis && eis.why_not[reden]) || "Past niet bij je antwoord op “" + vraag(c, reden).label + "”.";
 }
 
-export function niveauNaam(c, n) { return (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+export function niveauNaam(c, n) { return n === 0 ? "Geen minimum (SEAL-0)" : (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+
+// Stap 2b: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
+export function sovEis(c, res, k) {
+  const n = res["seal_sov_" + k];
+  const vul = (t) => t.replaceAll("{k}", k).replaceAll("{naam}", c.doelen[k]).replaceAll("{n}", n)
+    .replaceAll("{niveau}", c.niveaus[n] || "").replaceAll("{factoren}", (c.seal_routes.sov[k] || {}).beoordeeld_op || "");
+  const t = c.seal_routes.sov_eisen;
+  if (!res["sov_" + k + "_knockout"]) return { k, knockout: false, tekst: vul(t.geen_minimum) };
+  return { k, knockout: true, titel: vul(t.knockout.titel), tekst: vul(t.knockout.tekst), toetsing: t.knockout.toetsing };
+}
+
+export function sovEisen(c, res) { return Object.keys(c.doelen).map((k) => sovEis(c, res, k)); }
+
+// De wegingen als leesbare regel, bijvoorbeeld "SOV-1 Strategisch 15%".
+export function wegingen(c) {
+  return Object.keys(c.doelen).map((k) => "SOV-" + k + " " + c.doelen[k] + " " + c.seal_routes.sov[k].weging + "%").join(", ");
+}
+
+// Stap 1: de routes naar een SEAL-voorstel (teksten; de uitkomsten komen van OpenFisca).
+export function route(c, id) { return c.seal_routes.routes.find((r) => r.id === id) || { naam: id, rol: "" }; }
+
+export function assen(c, k, d) {
+  const kn = c.seal_routes.kritikaliteit["k" + k], dn = c.seal_routes.data["d" + d];
+  return (kn ? "K" + k + " " + kn.naam : "K onbekend") + " · " + (dn ? "D" + d + " " + dn.naam : "D onbekend");
+}
+
+// Waar het niveau vandaan komt waarmee gerekend wordt.
+export function sealHerkomst(c, res) {
+  if (res.seal_herkomst === "vastgelegd") return "vastgelegd door de inkoper";
+  if (res.seal_herkomst === "voorstel") return "voorstel van de " + route(c, res.seal_voorstel_route).naam.toLowerCase() + ", nog niet vastgelegd";
+  return "aanname: niveau onbekend, navragen bij de informatiemanager";
+}
+
+// De SEAL-onderbouwing voor de export: routes, verschil, motivering, en het minimum per SOV.
+export function sealRegels(c, s, res) {
+  const r = (id, n, k, d) => route(c, id).naam + " (" + route(c, id).rol + "): " + (n ? "SEAL-" + n : "niet te bepalen") + ", " + assen(c, k, d);
+  const L = ["SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + " (" + sealHerkomst(c, res) + ")",
+    "- " + r("toets", res.seal_route_toets, res.toets_k, res.toets_d),
+    "- " + r("dacc", res.seal_route_dacc, res.dacc_k, res.dacc_d) + (s.dacc?.k || s.dacc?.d ? " (gekozen door de inkoper)" : " (voorstel uit de antwoorden)"),
+    "- " + c.seal_routes.verschil[res.seal_routes_verschil]];
+  if (res.seal_motivering_nodig) L.push("- Motivering: " + (s.sealMotivering || "nog niet ingevuld"));
+  for (const k of Object.keys(c.doelen)) {
+    const n = res["seal_sov_" + k], std = res["seal_sov_" + k + "_standaard"];
+    if ((s.sovMin || {})[k] != null) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + ", vastgelegd (standaard " +
+      niveauNaam(c, std) + "). Motivering: " + ((s.sovMotivering || {})[k] || "nog niet ingevuld"));
+    else if (n !== res.seal_gebruikt) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + " (uit de classificatie)");
+  }
+  return L;
+}
 
 // Leesbare uitleg bij een eis en zijn status (alleen tekst; de status komt van OpenFisca).
 export function uitleg(c, res, e, status, reden) {
@@ -142,7 +248,10 @@ export function uitleg(c, res, e, status, reden) {
     return e.floor ? "Wettelijke verplichting; geldt op elk niveau."
       : "Hoort bij niveau " + [...new Set(actief)].map((n) => c.niveaus[n]).join("/") + " en past bij je antwoorden.";
   }
-  if (status === "open") return "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
+  if (status === "open") {
+    return afgeleid(c, reden) ? "Hangt af van de classificatietoets (" + vraag(c, reden).short + "), die nog niet is ingevuld. Vul de toets in bij stap 1."
+      : "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
+  }
   if (reden === "niveau") {
     const voor = e.sov.length ? " voor " + e.sov.map((k) => c.onderwerpen[k].replace(/^./, (x) => x.toLowerCase())).join(" en ") : "";
     return "Niet nodig op niveau " + niveauNaam(c, actief[0]) + voor + ": deze eis hoort bij " +
@@ -151,9 +260,36 @@ export function uitleg(c, res, e, status, reden) {
   return e.why_not[reden] || "Past niet bij je antwoord op \"" + vraag(c, reden).label + "\".";
 }
 
-export function vraag(c, key) { return c.vragen.find((q) => q.key === key) || { label: key, short: key }; }
+export function vraag(c, key) {
+  return c.vragen.find((q) => q.key === key) || afgeleid(c, key) || { label: key, short: key };
+}
+
+// Een feit dat niet gevraagd wordt maar uit de classificatietoets volgt (B hoog, I hoog).
+export function afgeleid(c, key) { return c.afgeleid.find((a) => a.key === key); }
+
+// De onderbouwing bij een eis: waarom, hoe je het toetst, en wat al elders geregeld is.
+export function details(e) {
+  return [e.rationale && ["Waarom", e.rationale], e.toetsing && ["Zo toets je het", e.toetsing],
+          e.gedekt_door && ["Al geregeld in", e.gedekt_door], e.geldig_vanaf && ["Verplicht vanaf", e.geldig_vanaf],
+          e.marktimpact === "hoog" && ["Markt", "Deze eis sluit veel aanbieders uit; toets hem met een marktconsultatie."]].filter(Boolean);
+}
 
 export function bron(e) { return e.source_name + (e.article ? " " + e.article : ""); }
+
+// Een link naar de webpagina van een bron, altijd in een nieuw tabblad. Zonder url alleen de tekst.
+export function link(tekst, url) {
+  return url ? h("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, tekst) : tekst;
+}
+
+// De bron van een eis of controle als klikbare naam, met het artikel erachter.
+export function bronLink(e) { return [link(e.source_name, e.source_url), e.article ? " " + e.article : ""]; }
+
+// De wet achter een verplichting als klikbare naam (wetten.yaml).
+export function wetLink(w, kort = false) { return link(kort ? w.wet_naam.replace(/ \(.*\)$/, "") : w.wet_naam, w.url); }
+
+// Hetzelfde in Markdown, voor de export.
+function mdLink(tekst, url) { return url ? "[" + tekst + "](" + url + ")" : tekst; }
+function bronMd(e) { return mdLink(e.source_name, e.source_url) + (e.article ? " " + e.article : ""); }
 
 // Klein DOM-hulpje: h("div", {class: "x", onclick}, kind, "tekst", ...)
 export function h(tag, props = {}, ...kids) {
@@ -190,24 +326,99 @@ export function mailto(onderwerp, tekst) {
 }
 
 // Het PvE-fragment als Markdown.
+// Het eisenpakket in de volgorde van de procesflow (stap 3): functioneel, conflicten, SEAL-eisen per SOV,
+// wettelijke eisen, overige knock-out-eisen, gunningscriteria, nog te bepalen, vervallen. Gebruikt door het
+// scherm, het document, de Markdown en het beslisspoor, zodat ze altijd hetzelfde tonen.
+export function pakket(c, s, res, g) {
+  const wet = g.in.filter((x) => x.eis.laag === "wet");
+  const rest = g.in.filter((x) => x.eis.laag !== "wet");
+  return {
+    functioneel: FUNCTIONEEL.filter((f) => ((s.functioneel || {})[f.key] || "").trim()).map((f) => ({ ...f, tekst: s.functioneel[f.key].trim() })),
+    conflicten: conflictenVan(c, res),
+    sov: sovEisen(c, res),
+    wet, knockout: rest.filter((x) => x.eis.type === "eis"), gunning: rest.filter((x) => x.eis.type !== "eis"),
+    open: g.open, uit: g.uit,
+  };
+}
+
+export function caseNaam(c, s) { return (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop"; }
+
+// Het beslisspoor als JSON: alles wat de tool weet en besloot, herleidbaar naar de OpenFisca-variabelen.
+export function beslisspoor(c, s, res, g, toets) {
+  const p = pakket(c, s, res, g);
+  const eis = (status) => (x) => ({ id: x.eis.id, titel: x.eis.title, soort: x.eis.type, laag: x.eis.laag, sov: x.eis.sov,
+    status, reden: x.reden || null, uitleg: uitleg(c, res, x.eis, status, x.reden), bron: x.eis.source_name, artikel: x.eis.article || null,
+    url: x.eis.source_url || null, variabele: x.eis.var });
+  return {
+    meta: { tool: "Inkooptafel", case: caseNaam(c, s), periode: c.periode, gemaakt: new Date().toISOString(),
+      voorbehoud: "Advies aan de inkoper, geen juridische conclusie. Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist." },
+    functioneel: p.functioneel.map(({ id, nr, titel, tekst }) => ({ id, vraag: nr, titel, tekst })),
+    antwoorden: c.vragen.map((q) => ({ vraag: q.key, herkomst: q.herkomst, tekst: q.label, antwoord: s.scope[q.key] ?? "onbekend",
+      doet_ertoe: !!res[q.relevant], variabele: q.key })),
+    classificatie: { bron: s.volledig && toets ? "volledige toets" : "korte vragen", invoer: s.volledig && toets ? toets.invoer : s.kort,
+      uitkomst: { proceskritikaliteit: res.proceskritikaliteit, beschikbaarheid: res.beschikbaarheid, integriteit: res.integriteit,
+        vertrouwelijkheid: res.vertrouwelijkheid } },
+    seal: {
+      routes: { toets: { niveau: res.seal_route_toets, k: res.toets_k, d: res.toets_d, variabele: "seal_route_toets" },
+        dacc: { niveau: res.seal_route_dacc, k: res.dacc_k, d: res.dacc_d, gekozen_door_inkoper: !!(s.dacc?.k || s.dacc?.d), variabele: "seal_route_dacc" } },
+      voorstel: res.seal_voorstel, voorstel_route: res.seal_voorstel_route, verschil: res.seal_routes_verschil,
+      vastgelegd: s.seal || null, gebruikt: res.seal_gebruikt, herkomst: res.seal_herkomst,
+      motivering: res.seal_motivering_nodig ? (s.sealMotivering || null) : undefined,
+      minimum_per_sov: Object.keys(c.doelen).map((k) => ({ sov: "SOV-" + k, doel: c.doelen[k], standaard: res["seal_sov_" + k + "_standaard"],
+        minimum: res["seal_sov_" + k], vastgelegd: (s.sovMin || {})[k] ?? null, motivering: (s.sovMotivering || {})[k] || null,
+        knockout: res["sov_" + k + "_knockout"], weging: res["sov_" + k + "_weging"] })),
+    },
+    kaders: c.wetten.map((w) => ({ id: w.id, titel: w.titel, wet: w.wet_naam, artikel: w.artikel, status: res[w.var], reden: res[w.var + "_reden"] || null, variabele: w.var })),
+    conflicten: [
+      ...p.conflicten.geraakt.map((k) => ({ id: k.id, titel: k.titel, status: "geraakt", type: k.type, artikel: k.artikel, oplossen: k.oplossen,
+        besluit: (s.besluiten || {})[k.id] || null, variabele: k.var })),
+      ...p.conflicten.mogelijk.map(({ conflict: k, reden }) => ({ id: k.id, titel: k.titel, status: "mogelijk", type: k.type, open_vraag: reden, variabele: k.var })),
+    ],
+    blokkerend: res.conflict_blokkeert,
+    sov_eisen: p.sov.map((x) => ({ sov: "SOV-" + x.k, knockout: x.knockout, titel: x.titel || null, tekst: x.tekst })),
+    gunning_score: { ...c.seal_routes.sov_eisen.gunning, wegingen: Object.fromEntries(Object.keys(c.doelen).map((k) => ["SOV-" + k, res["sov_" + k + "_weging"]])) },
+    eisen: [...g.in.map(eis("opgenomen")), ...g.open.map(eis("open")), ...g.uit.map(eis("weggelaten"))],
+  };
+}
+
 export function markdown(c, s, res, g) {
-  const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
-  const L = ["# PvE-fragment digitale autonomie · " + caseNaam, "",
-    "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: niveau onbekend, navragen bij de informatiemanager)" : "")];
-  const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
-  for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
+  const p = pakket(c, s, res, g);
+  const L = ["# PvE-fragment digitale autonomie · " + caseNaam(c, s), "", ...sealRegels(c, s, res)];
+  if (p.functioneel.length) {
+    L.push("", "## Functionele eisen (" + p.functioneel.length + ")", ...p.functioneel.map((f) => "- **" + f.id + " " + f.titel + "**: " + f.tekst));
+  }
+  const kf = p.conflicten;
+  L.push("", "## Conflicten en besluiten (" + kf.geraakt.length + ")");
+  if (res.conflict_blokkeert) L.push("", "**Let op: een blokkerend conflict. Zo kan de inkoop niet door.**");
+  for (const k of kf.geraakt) {
+    L.push("- **" + k.id + " " + k.titel + "** (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + ", " + k.artikel +
+      "; bron: " + k.bronnen.map((b) => mdLink(b.source_name, b.source_url)).join(", ") + "; vraag " + k.vraagnummers.join(", ") + "). " + k.melding + "\n  Mag: " + k.mag + " Oplossen door: " + k.oplossen +
+      ".\n  " + besluitTekst(k, (s.besluiten || {})[k.id]));
+  }
+  if (kf.mogelijk.length) {
+    L.push("", "Mogelijk, hangt af van een open vraag:", ...kf.mogelijk.map(({ conflict: k, reden }) => "- " + k.id + " " + k.titel + ": " + conflictOpen(c, reden)));
+  }
+  L.push("", "_Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist._");
   L.push("", "## Wettelijk kader");
   for (const w of c.wetten) {
-    L.push("- **" + w.titel + "** (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
+    L.push("- **" + w.titel + "** (" + mdLink(w.wet_naam, w.url) + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
   }
-  const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
-  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._";
-  L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
-  L.push("", "## 2. Gunningscriteria (" + gun.length + ")", ...gun.map(regel));
-  L.push("", "## 3. Nog te beantwoorden (" + g.open.length + ")",
+  const ko = p.knockout, gun = p.gunning;
+  const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
+    (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");
+  const sov = sovEisen(c, res), gs = c.seal_routes.sov_eisen.gunning;
+  L.push("", "## SEAL-eisen per SOV (knock-out) (" + sov.filter((x) => x.knockout).length + ")",
+    ...sov.map((x) => x.knockout ? "- **" + x.titel + "**. " + x.tekst + "\n  Toetsing: " + x.toetsing : "- " + x.tekst));
+  L.push("", "## Wettelijke eisen (ondergrens) (" + p.wet.length + ")", ...p.wet.map(regel));
+  L.push("", "## Overige eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
+  L.push("", "## Gunningscriteria (" + (gun.length + 1) + ")",
+    "- **" + gs.titel + "**. " + gs.tekst + " Weging: " + wegingen(c) + ".\n  Toetsing: " + gs.toetsing, ...gun.map(regel));
+  L.push("", "## Nog te bepalen (" + g.open.length + ")",
     ...g.open.map((x) => "- " + x.eis.title + ": " + vraag(c, x.reden).label));
-  L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
+  L.push("", "## Vervallen eisen, met reden (" + g.uit.length + ")",
     ...g.uit.map((x) => "- **" + x.eis.title + "**: " + uitleg(c, res, x.eis, "weggelaten", x.reden)));
+  L.push("", "## Controles op de eisenset (aanbestedingsrecht)",
+    ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bronMd(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
   return L.join("\n");
 }

@@ -14,7 +14,8 @@ import pytest
 from inkooptafel import advies, catalog, selectie
 from inkooptafel import toets as ref_toets
 from openfisca_core.simulation_builder import SimulationBuilder
-from openfisca_inkooptafel import CountryTaxBenefitSystem, bronnen, soevereiniteit
+from openfisca_inkooptafel import CountryTaxBenefitSystem, afgeleid, bronnen, conflicten, soevereiniteit
+from openfisca_inkooptafel.reforms.eigen_beleid import EigenBeleid
 from openfisca_inkooptafel.toets import B_KEUZES
 
 HERE = Path(__file__).resolve().parents[1]
@@ -52,9 +53,11 @@ def simuleer(docs: list[dict], tbs=TBS):
     return SimulationBuilder().build_from_entities(tbs, {"inkopen": {str(i): invoer(d) for i, d in enumerate(docs)}})
 
 
-def referentie(doc: dict):
+def referentie(doc: dict, lib=LIB):
+    """De referentie-engine; B hoog en I hoog komen, net als in OpenFisca, uit het toetsprofiel."""
+    doc = afgeleid.met_toetsfeiten(doc)
     objectives, _ = advies.objectives_for(doc, RULES)
-    selected, open_, left_out = selectie.select({**doc, "objectives": objectives}, LIB)
+    selected, open_, left_out = selectie.select({**doc, "objectives": objectives}, lib)
     uit = {r["id"]: ("in", "") for r in selected}
     uit |= {r["id"]: ("open", flag) for r, flag in open_}
     for r, reason in left_out:
@@ -89,29 +92,36 @@ PROFIELEN = [
 ]
 
 
-JURIDISCH = {q["key"] for q in QUESTIONS if q.get("section") == "Wettelijk kader"}
 
 
 def test_alle_combinaties_gelijk_aan_referentie():
-    """Elke combinatie van feiten, SEAL-niveau en een reeks toetsuitkomsten: in een simulatie.
+    """Een grote steekproef van feiten x SEAL-niveau x toetsuitkomst, in een simulatie.
 
-    De juridische vragen raken geen SEAL-niveau; die combinaties draaien met één niveau en profiel.
+    Met ruim twintig vragen is elke combinatie te veel; een vaste steekproef (seed) plus elke
+    vraag afzonderlijk op elke waarde dekt alle voorwaarden in de bibliotheek.
     """
-    opties = [[o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS]
+    opties = {q["key"]: [o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS}
+    rng = random.Random(7)
+    scopes = [{k: rng.choice(v) for k, v in opties.items()} for _ in range(250)]
+    basis = scopes[0]
+    scopes += [{**basis, k: w} for k, v in opties.items() for w in v]
     docs = []
-    for waarden in itertools.product(*opties):
-        scope = dict(zip((q["key"] for q in QUESTIONS), waarden, strict=True))
-        alle = all(scope[k] is None for k in JURIDISCH)
-        varianten = itertools.product(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"], PROFIELEN) if alle else [("SEAL-2", None)]
-        for seal, prof in varianten:
+    for scope in scopes:
+        for seal, prof in itertools.product(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"], PROFIELEN):
             docs.append({"seal": seal, "scope": scope, **({"profile": prof} if prof else {})})
     sim = simuleer(docs)
+    refs = [referentie(doc) for doc in docs]
     for k in range(1, 9):
         niveau = sim.calculate(f"seal_sov_{k}", P)
         for i, doc in enumerate(docs):
-            objectives, _ = advies.objectives_for(doc, RULES)
-            assert niveau[i] == int(objectives.get(f"SOV-{k}", doc["seal"]).split("-")[1]), (k, doc)
-    vergelijk(docs, sim)
+            assert niveau[i] == int(refs[i][0].get(f"SOV-{k}", doc["seal"]).split("-")[1]), (k, doc)
+    for eis in LIB["requirements"]:
+        naam = bronnen.eis_variabele(eis["id"])
+        status = sim.calculate(naam, P).decode_to_str()
+        reden = sim.calculate(naam + "_reden", P)
+        for i, doc in enumerate(docs):
+            verwacht, verwachte_reden = refs[i][1][eis["id"]]
+            assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
 
 
 def _willekeurige_toets(rng: random.Random) -> dict:
@@ -193,6 +203,76 @@ def test_parameters_gelijk_aan_rules_yaml():
                 assert p.toets.hoog_vanaf == regel["when"][key]
 
 
+def test_eigen_beleid_gelijk_aan_referentie_met_gewijzigde_bibliotheek():
+    """De reform rekent hetzelfde als de referentie-engine op de bibliotheek met het eigen beleid erin."""
+    wijzigingen = bronnen.reform("eigen_beleid")["wijzigingen"]
+    lib = {**LIB, "requirements": bronnen.eisen_met(wijzigingen)}
+    rng = random.Random(11)
+    opties = {q["key"]: [o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS}
+    docs = list(CASES.values()) + [
+        {"seal": rng.choice(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"]), "scope": {k: rng.choice(v) for k, v in opties.items()},
+         **({"profile": p} if (p := rng.choice(PROFIELEN)) else {})} for _ in range(300)]
+    sim = simuleer(docs, EigenBeleid(TBS))
+    refs = [referentie(doc, lib)[1] for doc in docs]
+    for w in wijzigingen:
+        naam = bronnen.eis_variabele(w["id"])
+        status, reden = sim.calculate(naam, P).decode_to_str(), sim.calculate(naam + "_reden", P)
+        for i, doc in enumerate(docs):
+            verwacht, verwachte_reden = refs[i][w["id"]]
+            assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (w["id"], doc)
+
+
+def test_eigen_beleid_verandert_alleen_purmerend():
+    docs = list(CASES.values())
+    voor = simuleer(docs).calculate("eis_data_eigen_sleutels", P).decode_to_str()
+    na = simuleer(docs, EigenBeleid(TBS)).calculate("eis_data_eigen_sleutels", P).decode_to_str()
+    assert dict(zip(CASES, zip(voor, na, strict=True), strict=True)) == {
+        "amsterdam-hent": ("opgenomen", "opgenomen"), "ggd-forensisch": ("opgenomen", "opgenomen"),
+        "ggd-hn-reseller": ("weggelaten", "weggelaten"), "purmerend-bag": ("weggelaten", "open")}
+    # De landelijke bibliotheek blijft ongewijzigd.
+    assert TBS.variables["eis_data_eigen_sleutels"].reference == EigenBeleid(TBS).variables["eis_data_eigen_sleutels"].reference
+
+
+def test_toets_bepaalt_b_en_i_hoog():
+    sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {
+        "hoog": {"beschikbaarheid": {P: 4}, "integriteit": {P: 5}},
+        "laag": {"beschikbaarheid": {P: 3}, "integriteit": {P: 1}},
+        "leeg": {}}})
+    assert sim.calculate("beschikbaarheid_hoog", P).decode_to_str().tolist() == ["ja", "nee", "onbekend"]
+    assert sim.calculate("integriteit_hoog", P).decode_to_str().tolist() == ["ja", "nee", "onbekend"]
+
+
+def test_relevante_vraag_is_een_vraag_die_de_uitkomst_kan_veranderen():
+    """vraag_<key>_relevant is waar precies als een ander antwoord op die vraag de eisenset of de conflicten verandert."""
+    opties = {q["key"]: [o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS}
+    rng = random.Random(3)
+    docs = [{"seal": rng.choice(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"]),
+             "scope": {k: rng.choice(v) for k, v in opties.items()},
+             **({"profile": p} if (p := rng.choice(PROFIELEN)) else {})} for _ in range(60)]
+    docs += [{"seal": "SEAL-2", "scope": {"leverancier_beheert_dienst": False}}, {"seal": "SEAL-3", "scope": {}}]
+    sim = simuleer(docs)
+    # Elke variant (doc, vraag, antwoord) in één simulatie voor de conflicten.
+    varianten = [(i, key, w) for i in range(len(docs)) for key, waarden in opties.items() for w in waarden]
+    vsim = simuleer([{**docs[i], "scope": {**docs[i]["scope"], key: w}} for i, key, w in varianten])
+    regels = conflicten.actieve(bronnen.eisen())
+    conflict_uit = list(zip(*[vsim.calculate(bronnen.conflict_variabele(r["id"]), P).decode_to_str() for r in regels], strict=True))
+    per_variant = dict(zip(varianten, conflict_uit, strict=True))
+    for key, waarden in opties.items():
+        relevant = sim.calculate(f"vraag_{key}_relevant", P)
+        for i, doc in enumerate(docs):
+            uitkomsten = {(tuple(sorted((e, s) for e, (s, _) in referentie({**doc, "scope": {**doc["scope"], key: w}})[1].items())),
+                           per_variant[(i, key, w)])
+                          for w in waarden}
+            assert bool(relevant[i]) == (len(uitkomsten) > 1), (key, doc)
+
+
+def test_vragen_vallen_weg_als_de_leverancier_niets_beheert():
+    sim = simuleer([{"seal": "SEAL-2", "scope": {"leverancier_beheert_dienst": False, "soort_inkoop": "licenties", "cloud": False}}])
+    niet = {q["key"] for q in QUESTIONS if not sim.calculate(f"vraag_{q['key']}_relevant", P)[0]}
+    assert {"gedeeld_gebruik", "kritiek_proces", "kritieke_entiteit"} <= niet
+    assert "leverancier_beheert_dienst" not in niet
+
+
 def test_eisen_uit_een_wet_hebben_dezelfde_voorwaarden():
     """Een eis die uit een wet volgt, is een wettelijke bodem met precies de voorwaarden van de wet."""
     eisen = {e["id"]: e for e in LIB["requirements"]}
@@ -216,7 +296,7 @@ def test_wettelijk_kader_per_case():
                           "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
         "cbw_ketenbeveiliging": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
                                  "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
-        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "niet_van_toepassing",
+        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
                                  "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
     }
 
@@ -230,7 +310,7 @@ def test_wet_geldt_pas_vanaf_de_ingangsdatum():
         sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {"hent": jaren[jaar]}})
         uit = (sim.calculate("wet_data_act_overstappen", jaar).decode_to_str()[0],
                sim.calculate("wet_data_act_overstappen_reden", jaar)[0],
-               sim.calculate("eis_data_act_switching", jaar).decode_to_str()[0])
+               sim.calculate("eis_da_overstappen", jaar).decode_to_str()[0])
         assert uit == verwacht, jaar
     assert TBS.parameters("2027-01-11").wetten.data_act.overstapkosten_toegestaan
     assert not TBS.parameters("2027-01-12").wetten.data_act.overstapkosten_toegestaan

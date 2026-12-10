@@ -12,6 +12,7 @@ let alles = false, tr = null;
 const KLEUR = { ok: "#275937", fout: "#D52B1E", open: "#E17000", uit: "#B4B4B4", neutraal: "#535353" };
 const SCOPE = new Set(c.vragen.map((q) => q.key));
 const UITKOMST = ["proceskritikaliteit", "beschikbaarheid", "integriteit", "vertrouwelijkheid"];
+const AFGELEID = c.afgeleid.map((a) => a.key);  // B hoog, I hoog: uit de toets, niet gevraagd
 const KORT = { oordeel_proceseigenaar: "Belang proces", beschikbaarheid_kort: "Uitval", integriteit_kort: "Fouten in gegevens",
   vertrouwelijkheid_kort: "Vertrouwelijk", formeel_kritiek: "Formeel kritiek", gevolg_72u: "Gevolg 72 uur", noodoplossing: "Noodoplossing" };
 const waarde = (k) => tr[k]?.waarde;
@@ -22,6 +23,7 @@ function label(k) {
   if (k === "seal_gebruikt") return "Algemeen niveau\n" + niveauNaam(c, v);
   if (k in KORT) return KORT[k] + ": " + String(v).replaceAll("_", " ");
   if (/^[BIV]\d$/.test(k)) return k + ": " + String(v).replaceAll("_", " ");
+  if (AFGELEID.includes(k)) return vraag(c, k).short + ": " + String(v).replaceAll("_", " ") + "\n(uit de toets)";
   if (SCOPE.has(k)) {
     const q = vraag(c, k);
     return q.short + ": " + ((q.options || []).find((o) => o.naam === v)?.label ?? (v === "onbekend" ? "weet ik niet" : v));
@@ -48,7 +50,7 @@ function kolommen() {
   const eisen = c.eisen.map((e) => e.var);
   const sov = Object.keys(c.doelen).map((d) => "seal_sov_" + d)
     .filter((k) => alles || eisen.some((e) => tr[e]?.afhankelijk.includes(k)));
-  return [["Jouw antwoorden", [...antwoorden, "seal_niveau"]], ["Uitkomst toets en de inkoop", [...UITKOMST, ...SCOPE]],
+  return [["Jouw antwoorden", [...antwoorden, "seal_niveau"]], ["Uitkomst toets en de inkoop", [...UITKOMST, ...AFGELEID, ...SCOPE]],
           ["Regels", [...regels, "seal_gebruikt"]], ["SEAL per doel en wetten", [...sov, ...c.wetten.map((w) => w.var)]], ["Eisen", eisen]];
 }
 
