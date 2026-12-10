@@ -381,7 +381,10 @@ export function beslisspoor(c, s, res, g, toets) {
   };
 }
 
-export function markdown(c, s, res, g) {
+// Het eisenpakket als Markdown. Met alleenEisen: alleen wat in het bestek komt (voor de inkoop), zonder onderbouwing,
+// wettelijk kader, conflicten, open vragen en verantwoording.
+export function markdown(c, s, res, g, { alleenEisen = false } = {}) {
+  if (alleenEisen) return eisenMarkdown(c, s, res, g);
   const p = pakket(c, s, res, g);
   const L = ["# PvE-fragment digitale autonomie · " + caseNaam(c, s), "", ...sealRegels(c, s, res)];
   if (p.functioneel.length) {
@@ -420,6 +423,25 @@ export function markdown(c, s, res, g) {
   L.push("", "## Controles op de eisenset (aanbestedingsrecht)",
     ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bronMd(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
+  return L.join("\n");
+}
+
+function eisRegelMd(x) {
+  return "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
+    (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "");
+}
+
+function eisenMarkdown(c, s, res, g) {
+  const p = pakket(c, s, res, g);
+  const sov = sovEisen(c, res).filter((x) => x.knockout), gs = c.seal_routes.sov_eisen.gunning;
+  const L = ["# Eisen digitale autonomie · " + caseNaam(c, s)];
+  if (p.functioneel.length) L.push("", "## Functionele eisen", ...p.functioneel.map((f) => "- **" + f.id + " " + f.titel + "**: " + f.tekst));
+  L.push("", "## Knock-out-eisen");
+  if (sov.length) L.push("", "### Soevereiniteit per SOV", ...sov.map((x) => "- **" + x.titel + "**. " + x.tekst + "\n  Toetsing: " + x.toetsing));
+  if (p.wet.length) L.push("", "### Wettelijke eisen", ...p.wet.map(eisRegelMd));
+  if (p.knockout.length) L.push("", "### Overige eisen", ...p.knockout.map(eisRegelMd));
+  L.push("", "## Gunningscriteria",
+    "- **" + gs.titel + "**. " + gs.tekst + " Weging: " + wegingen(c) + ".\n  Toetsing: " + gs.toetsing, ...p.gunning.map(eisRegelMd));
   return L.join("\n");
 }
 

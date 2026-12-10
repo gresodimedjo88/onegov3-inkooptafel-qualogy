@@ -760,22 +760,50 @@ function document_(g) {
     h("span", { class: "klein" }, "Advies aan de inkoper, geen juridische conclusie. Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist."));
 }
 
+// Alleen de eisen, zoals ze in het bestek komen (voor de inkoop).
+function eisenDocument(g) {
+  const p = pakket(c, s, res, g);
+  const gs = c.seal_routes.sov_eisen.gunning;
+  const sov = p.sov.filter((x) => x.knockout);
+  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: ", bronLink(x.eis), "."),
+    x.eis.toetsing && [h("br"), "Toetsing: " + x.eis.toetsing]);
+  const groep = (titel, lijst) => lijst.length > 0 && [h("span", {}, titel + ": " + lijst.length), h("ul", {}, lijst)];
+  return h("div", { class: "document", id: "document" },
+    h("strong", { class: "titel" }, "Eisen digitale autonomie · " + caseNaam(c, s)),
+    groep("Functionele eisen", p.functioneel.map((f) => h("li", {}, h("strong", {}, f.id + " " + f.titel), ": " + f.tekst))),
+    groep("Knock-out: soevereiniteit per SOV", sov.map((x) => h("li", {}, h("strong", {}, x.titel), ". " + x.tekst, h("br"), "Toetsing: " + x.toetsing))),
+    groep("Knock-out: wettelijke eisen", p.wet.map(eisRegel)),
+    groep("Knock-out: overige eisen", p.knockout.map(eisRegel)),
+    groep("Gunningscriteria", [h("li", {}, h("strong", {}, gs.titel), ". " + gs.tekst + " Weging: " + wegingen(c) + "."), ...p.gunning.map(eisRegel)]));
+}
+
 function exportScherm() {
   if (!res) return h("section", { class: "kaart" }, h("p", { class: "laden" }, "Rekenen…"));
   const g = groepeer(c, res);
   const caseKey = (c.cases.find((x) => x.key === s.caseKey) || {}).key || "inkoop";
   const openTekst = "Hoi,\n\nVoor de aanbesteding staan nog vragen open. Kun jij ze beantwoorden?\n\n" +
     [...new Set(g.open.map((x) => x.reden))].map((k) => "- " + vraag(c, k).label).join("\n") + "\n\nDank je!";
+  const alleenEisen = s.exportSoort === "eisen";
+  const onaf = [g.open.length && (g.open.length === 1 ? "1 eis hangt" : g.open.length + " eisen hangen") + " nog af van een vraag",
+    res.conflict_blokkeert && "er is een blokkerend conflict"].filter(Boolean);
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
       stapnr(S.EXPORT, "Export"), h("h1", {}, "Klaar voor je bestek"),
-      h("p", { style: "font-size:17px" }, "Het eisenpakket bevat je eisen en gunningscriteria met bron, de open vragen en de verantwoording van wat vervalt. ",
-        "Het beslisspoor (.json) bevat elke stap: antwoorden, classificatie, SEAL-routes, minimum per SOV, kaders, conflicten met besluit, en per eis de reden en de OpenFisca-variabele.")),
-    blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door. Het document vermeldt dit; pas eerst de behoefte aan."),
-    document_(g),
+      h("p", { style: "font-size:17px" }, "Kies wat je exporteert.")),
+    h("div", { class: "rollen", role: "radiogroup", "aria-label": "Soort export" },
+      [["volledig", "Volledige export", "Het eisenpakket met onderbouwing: het SEAL-niveau, het wettelijk kader, conflicten en besluiten, de eisen en gunningscriteria met bron, de open vragen en de verantwoording van wat vervalt. Plus het beslisspoor (.json) voor de jurist of de jury."],
+       ["eisen", "Alleen de eisen (voor de inkoop)", "Alleen wat in het bestek komt: functionele eisen, knock-out-eisen en gunningscriteria, met bron en toetsing. Zonder onderbouwing."]]
+        .map(([w, titel, tekst]) => h("button", { type: "button", class: "rol", role: "radio", "aria-checked": String((s.exportSoort || "volledig") === w),
+          onclick: () => zet({ exportSoort: w }, false) }, h("strong", {}, titel), h("span", {}, tekst)))),
+    blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door. " + (alleenEisen ? "Pas eerst de behoefte aan." : "Het document vermeldt dit; pas eerst de behoefte aan.")),
+    alleenEisen && onaf.length > 0 && h("div", { class: "let-op" }, h("span", {}, h("strong", {}, "Nog niet af: "), onaf.join(" en ") +
+      ". Deze export laat dat weg; de volledige export noemt het wel.")),
+    alleenEisen ? eisenDocument(g) : document_(g),
     h("div", { class: "knoppen" },
-      h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download eisenpakket (.md)"),
-      h("button", { type: "button", class: "knop wit", onclick: () => download("beslisspoor-" + caseKey + ".json",
+      alleenEisen
+        ? h("button", { type: "button", class: "knop", onclick: () => download("eisen-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g, { alleenEisen: true })) }, "Download eisen (.md)")
+        : h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download eisenpakket (.md)"),
+      !alleenEisen && h("button", { type: "button", class: "knop wit", onclick: () => download("beslisspoor-" + caseKey + ".json",
         JSON.stringify(beslisspoor(c, s, res, g, toetsStaat()), null, 2), "application/json") }, "Download beslisspoor (.json)"),
       h("button", { type: "button", class: "knop wit", onclick: () => window.print() }, "Afdrukken of opslaan als PDF"),
       g.open.length > 0 && h("a", { href: mailto("Open vragen voor de aanbesteding", openTekst) }, "Stuur open vragen door")));
