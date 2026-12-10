@@ -223,14 +223,25 @@ def test_wettelijk_kader_per_case():
     uit = {w["id"]: dict(zip(CASES, sim.calculate(bronnen.wet_variabele(w["id"]), P).decode_to_str(), strict=True))
            for w in bronnen.wetten()}
     assert uit == {
-        "avg_verwerker": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
-                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
-        "avg_doorgifte": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "onbekend",
-                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
-        "cbw_ketenbeveiliging": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
-                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
-        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
-                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "avg_verwerker": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "avg_doorgifte": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "onbekend", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "cbw_ketenbeveiliging": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "avg_dpia": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "onbekend", "purmerend-bag": "niet_van_toepassing"},
+        "data_act_overheidstoegang": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "ai_act_risicoklasse": {"amsterdam-hent": "onbekend", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "onbekend", "purmerend-bag": "niet_van_toepassing"},
+        "ai_act_hoog_risico": {"amsterdam-hent": "onbekend", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "ai_act_transparantie": {"amsterdam-hent": "onbekend", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "cra_producten": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "wwke_continuiteit": {"amsterdam-hent": "onbekend", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "archiefwet_bewaren": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "woo_vindbaar": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "wdo_burgerportaal": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "iea_interoperabiliteit": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "sectorwet_termijnen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "zorg_informatiebeveiliging": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "wgbo_dossier": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
+        "fsr_melding": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "niet_van_toepassing", "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "niet_van_toepassing"},
     }
 
 

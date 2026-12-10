@@ -1,0 +1,9 @@
+description: "De Wwke (omzetting van de CER-richtlijn) is van toepassing"
+reference: https://eur-lex.europa.eu/eli/dir/2022/2557/oj
+values:
+  1900-01-01:
+    value: false
+  2024-10-18:
+    value: true
+metadata:
+  bron: "De CER-richtlijn geldt vanaf 18 oktober 2024; de Nederlandse Wwke kan later in werking treden. Pas deze datum aan als die bekend is."

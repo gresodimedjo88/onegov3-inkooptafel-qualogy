@@ -1,0 +1,6 @@
+description: "NEN 7510 is verplicht voor zorgaanbieders"
+values:
+  1900-01-01:
+    value: true
+metadata:
+  bron: "Verplicht via het Besluit elektronische gegevensverwerking door zorgaanbieders; de datum is niet nagekeken, de tool neemt aan dat de plicht al geldt."

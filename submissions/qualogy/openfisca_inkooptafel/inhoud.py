@@ -68,6 +68,8 @@ def _wet(w: dict, tbs) -> dict:
     bron = bronnen.bronnen().get(w["wet"], {"name": w["wet"]})
     param = getattr(tbs.parameters.wetten, wetten.parameter_naam(w)).in_werking
     vanaf = next((v.instant_str for v in sorted(param.values_list, key=lambda v: v.instant_str) if v.value), None)
+    if vanaf and vanaf.startswith("1900"):
+        vanaf = None  # geen ingangsdatum vastgelegd: de tool neemt aan dat de plicht al geldt
     return {
         "id": w["id"], "var": bronnen.wet_variabele(w["id"]), "titel": w["titel"], "wet": w["wet"],
         "wet_naam": bron["name"], "url": bron.get("url"), "artikel": w["artikel"], "omschrijving": w["omschrijving"],

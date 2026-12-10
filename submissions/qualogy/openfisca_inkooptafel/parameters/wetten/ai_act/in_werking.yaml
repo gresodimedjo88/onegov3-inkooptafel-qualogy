@@ -1,0 +1,9 @@
+description: "De AI-verordening is van toepassing (art. 113: de eerste plichten vanaf 2 februari 2025)"
+reference: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+values:
+  1900-01-01:
+    value: false
+  2025-02-02:
+    value: true
+metadata:
+  bron: "Verboden praktijken gelden vanaf 2 februari 2025, hoog-risico- en transparantieplichten vanaf 2 augustus 2026. Een contract dat nu wordt gesloten loopt daar overheen, dus de tool neemt de eisen nu al op."
