@@ -10,6 +10,44 @@ The export is the package as Markdown (also printable or saved as PDF from the b
 
 **The rules run in [OpenFisca](https://openfisca.org/en/).** The front end is static HTML and JavaScript. It holds no rules and calls the OpenFisca Web API for every outcome. No LLM is used anywhere. The UI is in Dutch and uses the Rijksoverheid style.
 
+## How OpenFisca is used
+
+OpenFisca is a rules-as-code engine, made for laws and regulations: rules are variables with formulas, policy choices are parameters, and every outcome can be traced back to its inputs. This submission is an OpenFisca *country package*, `openfisca_inkooptafel`, in which one entity is modelled: a purchase (`Inkoop`).
+
+**The chain.** The wizard sends the answers as input; OpenFisca computes everything else, step by step:
+
+1. **Answers to facts** (stap 0): each answer sets one or more facts (`persoonsgegevens`, `cloud`, `boven_europese_drempel`, ...). A fact can be `ja`, `nee` or `onbekend`.
+2. **SEAL level** (stap 1): a proposal per ATLAS knob from those facts, the ATLAS profile and SEAL proposal (`seal_route_atlas`), the DACC matrix as check (`seal_route_dacc`), and the level the tool goes on with (`seal_gebruikt`: fixed by the buyer, else the proposal, else an assumption). From the knobs also B, I, V and process criticality, and from those the minimum SEAL level per objective (`seal_sov_1` to `seal_sov_8`).
+3. **Laws** (stap 2): one variable per legal obligation, `wet_<id>`: `van_toepassing`, `niet_van_toepassing` or `onbekend`.
+4. **Requirements and conflicts** (stap 3): one variable per requirement, `eis_<id>`: `opgenomen`, `weggelaten` or `open`; one per conflict rule, `conflict_<id>`: `geraakt`, `niet` or `mogelijk`. A requirement that follows from a law takes over the law's outcome.
+
+**Every outcome comes with its reason.** Next to each status there is a `_reden` variable (for example `eis_<id>_reden`): the fact or level that decided it. An unknown fact gives `open` or `onbekend`, never a silent drop. `vraag_<key>_relevant` says whether a question can still change anything; the wizard hides the questions that cannot.
+
+**Generated from YAML.** The variables for requirements, laws and conflicts are generated from `requirements.yaml`, `wetten.yaml` and `conflicten.yaml`. A new entry there is a new OpenFisca variable without writing Python.
+
+**Policy as parameters, laws in time.** Choices that are policy, not logic, are OpenFisca parameters in `openfisca_inkooptafel/parameters/`: thresholds, the ATLAS profile to SEAL, the cells of the DACC matrix, the per-objective rules, the score weights. Every law has a dated in-force parameter, so the same input computed for 2025 or 2026 gives the laws (and requirements) that apply in that year; "Beleid als code" shows this for the Data Act.
+
+**Own policy as a reform.** A municipality that wants stricter rules does not edit the library: an OpenFisca reform (`openfisca_inkooptafel/reforms/`) changes requirements on top of it. `serve.py` serves it next to the national version (`/api-eigen-beleid`).
+
+**Traceable.** `/api/trace` returns how each outcome was computed; "Hoe het samenhangt" draws it as a diagram, and the JSON decision trail names the OpenFisca variable behind every line.
+
+**Try it.** With the server running, ask OpenFisca for any variable (`null` = compute it). This asks for the SEAL level, one law and one requirement, for a SaaS service run by the supplier with special categories of personal data:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/calculate -H "Content-Type: application/json" -d '{
+  "inkopen": {"mijn_inkoop": {
+    "soort_persoonsgegevens": {"2026": "bijzondere"},
+    "beheer": {"2026": "leverancier"},
+    "waar_draait": {"2026": "saas"},
+    "seal_gebruikt": {"2026": null},
+    "seal_herkomst": {"2026": null},
+    "wet_avg_verwerker": {"2026": null},
+    "eis_data_eigen_sleutels": {"2026": null}
+  }}}'
+```
+
+The answer has `seal_gebruikt` 3 (`seal_herkomst` "voorstel"), `wet_avg_verwerker` "van_toepassing" and `eis_data_eigen_sleutels` "opgenomen". All variables and parameters, with their descriptions, are listed at `/api/spec`, `/api/variables` and `/api/parameters`.
+
 ## Run locally
 
 You need Python 3.11 or newer. Run the commands from the root of the repository.
