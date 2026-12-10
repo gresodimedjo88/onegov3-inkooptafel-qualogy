@@ -1,7 +1,7 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
 // Vier stappen zoals in de procesflow: 0 behoeftestelling, 1 SEAL bepalen, 2 engine, 3 eisenpakket.
 // Elke stap is één scherm; de onderdelen in het navigatiepaneel springen naar een blok op dat scherm.
-import { afgeleid, assen, behoefteVraag, bereken, beslisspoor, besluitTekst, bewaar, bronLink, caseNaam, caseStaat, CONFLICT_TYPE, conflictOpen, conflictVraag,
+import { afgeleid, assen, behoefteVraag, bereken, beslisspoor, besluitTekst, bewaar, bronLink, caseNaam, caseStaat, CONFLICT_TYPE, LEGE_CASE, conflictOpen, conflictVraag,
          datum, details, download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown, niveauNaam, pakket, route,
          sealHerkomst, sealRegels, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wegingen, wetLink, wetUitleg, wizardInvoer, wizardStaat, zichtbaar } from "./common.js";
 
@@ -180,7 +180,7 @@ function paneel() {
 
 // Een voorbeeldcase laden: de antwoorden van de case, op het scherm waar je bent (of stap 0 vanaf de start).
 function laadCase(key, stap = s.stap || S.BEHOEFTE) {
-  const x = c.cases.find((y) => y.key === key);
+  const x = key === LEGE_CASE.key ? LEGE_CASE : c.cases.find((y) => y.key === key);
   if (!x) return;
   scrollDoel = null;
   zet(caseStaat(x, { stap, rol: s.rol || "inkoper", flow: 2 }));
@@ -191,7 +191,7 @@ function laadCase(key, stap = s.stap || S.BEHOEFTE) {
 function caseKiezer() {
   return h("label", { class: "case-kiezer" }, h("span", { class: "paneel-kop" }, "Voorbeeldcase"),
     h("select", { onchange: (e) => laadCase(e.target.value) },
-      !c.cases.some((x) => x.key === s.caseKey) && h("option", { value: "", selected: true }, "Eigen inkoop"),
+      h("option", { value: LEGE_CASE.key, selected: !c.cases.some((x) => x.key === s.caseKey) }, LEGE_CASE.label),
       c.cases.map((x) => h("option", { value: x.key, selected: x.key === s.caseKey }, x.label))));
 }
 
@@ -358,6 +358,27 @@ function daccReden(as) {
   return res.dacc_d_voorstel === 3 ? "D3, want er zijn persoonsgegevens." : "D2, want er zijn geen persoonsgegevens.";
 }
 
+// De twee DACC-vragen: kritikaliteit en dataclassificatie. Zonder keuze geldt het voorstel uit stap 0; nog eens klikken
+// op je keuze zet hem terug naar het voorstel.
+const DACC_VRAAG = { k: "Hoe kritiek is de voorziening? (kritikaliteit)", d: "Hoe gevoelig zijn de gegevens? (dataclassificatie)" };
+
+function daccVraag(as) {
+  const lijst = as === "k" ? c.seal_routes.kritikaliteit : c.seal_routes.data;
+  const gekozen = (s.dacc || {})[as] || "";
+  const voorstel = res["dacc_" + as + "_voorstel"];
+  const huidig = res["dacc_" + as];
+  const zetAs = (w) => zet({ dacc: { ...(s.dacc || {}), [as]: gekozen === w ? "" : w } });
+  return h("fieldset", { class: "knop-atlas" },
+    h("legend", {}, h("strong", {}, DACC_VRAAG[as])),
+    h("div", { class: "standen", role: "radiogroup", "aria-label": DACC_VRAAG[as] }, [1, 2, 3, 4].map((n) => {
+      const w = as + n, x = lijst[w];
+      return h("button", { type: "button", class: "stand" + (n === voorstel ? " voorstel" : ""), role: "radio", "aria-checked": String(huidig === n),
+        title: x.omschrijving, onclick: () => zetAs(w) },
+        h("strong", {}, as.toUpperCase() + n), h("span", {}, x.naam), n === voorstel ? h("span", { class: "meta" }, "voorstel") : null);
+    })),
+    h("span", { class: "hulp" }, gekozen ? "Gekozen: " + lijst[gekozen].omschrijving : "Voorstel uit stap 0: " + daccReden(as)));
+}
+
 // De eigen DACC-matrix: klik op een vakje om K en D te kiezen. Zonder keuze geldt het voorstel uit stap 0.
 function matrixTabel() {
   const m = c.seal_routes.matrix;
@@ -385,8 +406,8 @@ function daccBlok() {
   return blok("blok-1b", titel,
     h("p", { class: "hulp" }, "Twee assen: kritikaliteit (K1-K4) maal dataclassificatie (D1-D4). Eigen benadering van de DACC-matrix, als controle op ATLAS. ",
       "De echte DACC-tool staat op Alkemio en zit niet in deze tool."),
+    daccVraag("k"), daccVraag("d"),
     matrixTabel(),
-    h("span", { class: "hulp" }, "Voorstel uit stap 0: kritikaliteit " + daccReden("k") + " Data " + daccReden("d")),
     gekozen && h("button", { type: "button", class: "linkknop", style: "align-self:flex-start", onclick: () => zet({ dacc: {} }) }, "Terug naar het voorstel"),
     h("span", { class: "hulp" }, "Eigen matrix van het team, nog niet getoetst. Komt de matrix lager uit dan SEAL-" +
       c.seal_routes.ondergrens + ", dan geldt SEAL-" + c.seal_routes.ondergrens + " (de ondergrens uit de procesflow)."));
@@ -468,10 +489,25 @@ function sovMinimumBlok() {
       })))));
 }
 
+// Onderaan stap 1, rechts: het SEAL-niveau waarmee de tool verder rekent (zoals de uitkomst in de procesflow).
+function sealUitkomst() {
+  if (!res) return null;
+  const kop = { vastgelegd: "Vastgesteld SEAL-niveau", voorstel: "Voorstel, nog niet vastgelegd", aanname: "Aanname, nog niet vastgelegd" }[res.seal_herkomst];
+  const afwijkend = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
+  return h("div", { class: "seal-uitkomst", "aria-live": "polite" },
+    h("span", { class: "meta" }, kop),
+    h("strong", {}, "SEAL-" + res.seal_gebruikt + " " + c.niveaus[res.seal_gebruikt]),
+    h("span", { class: "hulp" }, sealHerkomst(c, res) + "."),
+    h("span", { class: "hulp" }, afwijkend.length ? "Minimum per SOV wijkt af bij " + afwijkend.map((k) => "SOV-" + k).join(", ") + "."
+      : "Elk doel volgt dit niveau."),
+    res.seal_herkomst !== "vastgelegd" && h("button", { type: "button", class: "linkknop", style: "align-self:flex-start",
+      onclick: () => ga({ stap: S.SEAL, anker: "blok-1c" }) }, "Leg het niveau vast"));
+}
+
 function seal() {
   return h("section", { class: "kaart" },
     kop(S.SEAL, "Hoe soeverein moet dit systeem zijn?"),
-    h("div", { class: "tweekolom" }, atlasBlok(), daccBlok()), vastleggenBlok(), sovMinimumBlok());
+    h("div", { class: "tweekolom" }, atlasBlok(), daccBlok()), vastleggenBlok(), sovMinimumBlok(), sealUitkomst());
 }
 
 // --- Stap 2: kaders -----------------------------------------------------------
@@ -843,7 +879,7 @@ function navigatie() {
 function voet() {
   const el = document.getElementById("voet");
   el.replaceChildren(h("span", {}, "Demo: laad case"),
-    ...c.cases.map((x) => h("button", { type: "button", onclick: () => zet(caseStaat(x, { stap: s.stap, rol: s.rol, flow: 2 })) }, x.label)),
+    ...[LEGE_CASE, ...c.cases].map((x) => h("button", { type: "button", onclick: () => zet(caseStaat(x, { stap: s.stap, rol: s.rol, flow: 2 })) }, x.label)),
     h("span", { style: "margin-left:auto" }, h("a", { href: "samenhang.html" }, "Hoe hangt dit samen? ›")));
 }
 
