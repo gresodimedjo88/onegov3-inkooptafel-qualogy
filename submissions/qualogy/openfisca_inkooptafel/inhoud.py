@@ -189,6 +189,11 @@ def bouw(tbs) -> dict:
                              for e in bronnen.eisen_met(reform["wijzigingen"]) if e["id"] in gewijzigd],
                    "yaml": (bronnen.PACKAGE / "reforms" / "eigen_beleid.yaml").read_text("utf-8")},
         "wetten": [_wet(w, tbs) for w in bronnen.wetten()],
+        # Stap 1: de routes naar een SEAL-voorstel, de eigen DACC-matrix en het minimum per SOV.
+        "seal_routes": {**bronnen.seal_routes(),
+                        "matrix": {k: {d: int(getattr(getattr(p.seal_routes.matrix, f"k{k}"), f"d{d}")) for d in range(1, 5)}
+                                   for k in range(1, 5)},
+                        "ondergrens": int(p.seal_routes.ondergrens)},
         # Stap 2c: de conflictregels die meedoen met de geladen bibliotheek, en wat (nog) niet meedoet.
         "conflicten": [_conflict(r) for r in conflicten.actieve(bronnen.eisen())],
         "conflicten_niet_opgenomen": bronnen.conflicten_niet_opgenomen(),

@@ -1,7 +1,7 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
 import { afgeleid, bereken, besluitTekst, bewaar, bronLink, caseStaat, CONFLICT_TYPE, conflictenVan, conflictOpen, conflictVraag, datum, details,
          download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown,
-         niveauNaam, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
+         assen, niveauNaam, route, sealRegels, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -97,7 +97,7 @@ function samenvatting(f, g) {
   }
   if (!res) return "";
   if (f.nr === 1) return (s.volledig && toetsStaat() ? "Volledige toets · " : "") + kortToets();
-  if (f.nr === 2) return niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " · aanname" : "");
+  if (f.nr === 2) return niveauNaam(c, res.seal_gebruikt) + (res.seal_herkomst === "vastgelegd" ? "" : " · " + res.seal_herkomst);
   const k = conflictenVan(c, res).geraakt.length;
   return g.in.length + " wel · " + g.uit.length + " niet · " + g.open.length + " te doen" + (k ? " · " + k + " conflicten" : "");
 }
@@ -266,46 +266,144 @@ function classificatie() {
                " (bepaalt eisen zoals uitwijk en audittrail)")] : h("span", { class: "laden" }, "Rekenen…")));
 }
 
-function verfijnSamenvatting() {
-  if (!res) return h("div", { class: "info" }, h("span", { class: "laden" }, "Rekenen…"));
-  const basis = res.seal_gebruikt;
-  const regels = [];
-  for (const k of Object.keys(c.doelen)) {
-    const niveau = res["seal_sov_" + k];
-    if (niveau === basis) continue;
-    const winnaar = c.regels.find((r) => res[r.var] && r.doelen[k] === niveau);
-    if (!winnaar) continue;
-    regels.push((niveau > basis ? "↑ " : "↓ ") + c.onderwerpen[k] + ": " + niveauNaam(c, niveau) + ", omdat " + winnaar.omdat + ".");
-  }
-  return h("div", { class: "info", "aria-live": "polite" },
-    h("strong", {}, regels.length ? "Niveau " + c.niveaus[basis] + ", met uitzonderingen door de classificatie:" : "Alle onderwerpen volgen niveau " + c.niveaus[basis] + "."),
-    regels.map((r) => h("span", {}, r)),
-    h("span", { class: "hulp" }, toetsUitkomst(), " · ",
-      h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.CLASSIFICATIE }) }, "Pas de classificatie aan")));
+// Waarom stap 0 een kritikaliteit of dataclassificatie voorstelt (de uitkomst zelf komt van OpenFisca).
+const DACC_REDEN = { kritiek_proces: "het proces is kritiek", kritieke_entiteit: "je organisatie is een kritieke entiteit",
+  hoge_burgerimpact: "uitval raakt inwoners of ketens snel", zeer_gevoelig: "er zijn bijzondere of geheime gegevens" };
+
+function daccReden(as) {
+  if (as === "k") return res.dacc_k_voorstel_reden ? "Voorstel, want " + DACC_REDEN[res.dacc_k_voorstel_reden] + "." : "Voorstel K2: geen antwoord in de behoeftestelling wijst op meer.";
+  if (!res.dacc_d_voorstel) return "Nog geen voorstel: beantwoord de vraag over persoonsgegevens.";
+  if (res.dacc_d_voorstel_reden === "zeer_gevoelig") return "Voorstel, want " + DACC_REDEN.zeer_gevoelig + ".";
+  return res.dacc_d_voorstel === 3 ? "Voorstel, want er zijn persoonsgegevens." : "Voorstel, want er zijn geen persoonsgegevens.";
 }
 
-// Stap 2: het SEAL-niveau bepalen.
+// Route 2: de inkoper kiest K en D op de eigen DACC-matrix; zonder keuze geldt het voorstel uit stap 0.
+function daccKeuze(as) {
+  const lijst = as === "k" ? c.seal_routes.kritikaliteit : c.seal_routes.data;
+  const gekozen = (s.dacc || {})[as] || "";
+  const voorstel = res["dacc_" + as + "_voorstel"];
+  const zetAs = (w) => zet({ dacc: { ...(s.dacc || {}), [as]: w } });
+  const titel = as === "k" ? "Kritikaliteit" : "Dataclassificatie";
+  return h("div", { style: "display:flex;flex-direction:column;gap:6px" },
+    h("strong", { id: "dacc-" + as }, titel),
+    h("div", { class: "pillen", role: "radiogroup", "aria-labelledby": "dacc-" + as },
+      pil(gekozen, "", "Voorstel" + (voorstel ? ": " + as.toUpperCase() + voorstel : ""), () => zetAs("")),
+      Object.entries(lijst).map(([w, x]) => h("button", { type: "button", class: "pil", role: "radio", "aria-checked": String(gekozen === w),
+        title: x.omschrijving, onclick: () => zetAs(w) }, w.toUpperCase() + " " + x.naam))),
+    h("span", { class: "hulp" }, gekozen ? lijst[gekozen].omschrijving : daccReden(as)));
+}
+
+// De eigen DACC-matrix, met het vakje van de matrix en dat van de toets gemarkeerd.
+function matrixTabel() {
+  const m = c.seal_routes.matrix;
+  const vak = (k, d) => {
+    const n = Math.max(m[k][d], c.seal_routes.ondergrens);
+    const dacc = res.dacc_k === k && res.dacc_d === d, toets = res.toets_k === k && res.toets_d === d;
+    return h("td", { style: dacc ? "background:var(--link);color:#fff;font-weight:700" : toets ? "outline:2px solid var(--link);outline-offset:-2px" : null },
+      "SEAL-" + n, toets ? h("span", { class: "meta", style: dacc ? "color:#fff" : null }, "toets") : null);
+  };
+  return h("div", { class: "raster" }, h("table", {},
+    h("caption", { class: "visueel-verborgen" }, "DACC-matrix (eigen versie): SEAL-niveau per kritikaliteit en dataclassificatie"),
+    h("thead", {}, h("tr", {}, h("th", {}, ""), [1, 2, 3, 4].map((d) => h("th", { scope: "col" }, "D" + d, h("span", { class: "meta" }, c.seal_routes.data["d" + d].naam))))),
+    h("tbody", {}, [1, 2, 3, 4].map((k) => h("tr", {},
+      h("th", { scope: "row" }, "K" + k, h("span", { class: "meta" }, c.seal_routes.kritikaliteit["k" + k].naam)),
+      [1, 2, 3, 4].map((d) => vak(k, d)))))));
+}
+
+function routeRegel(id, n, k, d) {
+  const r = route(c, id);
+  return h("div", { class: "item", style: "padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" },
+    h("span", { class: "badge " + (r.rol === "leidend" ? "eis" : "niet") }, r.rol),
+    h("strong", { style: "flex:1 1 200px" }, r.naam),
+    h("span", {}, n ? niveauNaam(c, n) : "nog niet te bepalen"),
+    h("span", { class: "hulp", style: "flex-basis:100%" }, assen(c, k, d)));
+}
+
+// Route 1 en 2 naast elkaar, met wat het verschil betekent.
+function routes() {
+  if (!res) return h("div", { class: "info" }, h("span", { class: "laden" }, "Rekenen…"));
+  return [
+    routeRegel("toets", res.seal_route_toets, res.toets_k, res.toets_d),
+    !res.seal_route_toets && h("span", { class: "hulp" }, "De toets weet nog niet genoeg. ",
+      h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.CLASSIFICATIE }) }, "Vul de classificatie aan")),
+    routeRegel("dacc", res.seal_route_dacc, res.dacc_k, res.dacc_d),
+    h("details", { open: s.matrixOpen ? true : null, ontoggle: (e) => { s.matrixOpen = e.target.open; bewaar(KEYS.WIZARD_KEY, s); } },
+      h("summary", {}, "Kies de kritikaliteit en de data zelf, en bekijk de matrix"),
+      h("div", { style: "display:flex;flex-direction:column;gap:16px;margin-top:12px" },
+        daccKeuze("k"), daccKeuze("d"), matrixTabel(),
+        h("span", { class: "hulp" }, "Eigen matrix van het team, nog niet getoetst. Komt de matrix lager uit dan SEAL-" +
+          c.seal_routes.ondergrens + ", dan geldt SEAL-" + c.seal_routes.ondergrens + " (de ondergrens uit de procesflow)."))),
+    h("div", { class: res.seal_routes_verschil === "gelijk" ? "info" : "let-op", "aria-live": "polite" },
+      h("span", {}, c.seal_routes.verschil[res.seal_routes_verschil])),
+  ];
+}
+
+// Het minimum per SOV: standaard uit de classificatie, per doel aan te passen met motivering.
+function sovMinimum() {
+  if (!res) return null;
+  const basis = res.seal_gebruikt;
+  const min = s.sovMin || {}, mot = s.sovMotivering || {};
+  const waarom = (k) => {
+    const std = res["seal_sov_" + k + "_standaard"];
+    const winnaar = std !== basis && c.regels.find((r) => res[r.var] && r.doelen[k] === std);
+    return winnaar ? (std > basis ? "↑ omdat " : "↓ omdat ") + winnaar.omdat : "volgt het algemene niveau";
+  };
+  const kies = (k, n) => zet({ sovMin: { ...min, [k]: n } });
+  return h("div", { class: "raster" }, h("table", {},
+    h("caption", { class: "visueel-verborgen" }, "Minimum-SEAL per soevereiniteitsdoel"),
+    h("thead", {}, h("tr", {}, h("th", {}, "Doel"), h("th", {}, "Weging"), h("th", {}, "Standaard"), h("th", {}, "Minimum"))),
+    h("tbody", {}, Object.keys(c.doelen).map((k) => {
+      const sov = c.seal_routes.sov[k] || {};
+      return h("tr", {},
+        h("th", { scope: "row" }, "SOV-" + k + " " + c.doelen[k], h("span", { class: "meta" }, sov.beoordeeld_op || "")),
+        h("td", {}, sov.weging ? sov.weging + "%" : ""),
+        h("td", {}, niveauNaam(c, res["seal_sov_" + k + "_standaard"]), h("span", { class: "meta" }, waarom(k))),
+        h("td", {},
+          h("select", { "aria-label": "Minimum voor SOV-" + k, onchange: (e) => kies(k, Number(e.target.value)) },
+            [0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: (min[k] || 0) === n }, n ? "SEAL-" + n + " " + c.niveaus[n] : "Standaard"))),
+          min[k] ? h("label", { class: "besluit-veld", style: "margin-top:6px" }, h("span", { class: "meta" }, "Motivering"),
+            h("textarea", { rows: 2, onchange: (e) => zet({ sovMotivering: { ...mot, [k]: e.target.value } }, false) }, mot[k] || "")) : null));
+    }))));
+}
+
+// Stap 2: het SEAL-niveau bepalen. Twee routes stellen voor, de inkoper legt vast.
 function seal() {
   const opties = [1, 2, 3, 4, 0];
+  const voorstel = res?.seal_voorstel || 0;
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:6px" },
       stapnr(S.SEAL),
-      h("h1", { id: "q1" }, "Hoe soeverein moet dit systeem zijn?"),
-      h("p", { style: "font-size:17px" }, "Dit niveau krijg je meestal van de informatiemanager. ",
+      h("h1", {}, "Hoe soeverein moet dit systeem zijn?"),
+      h("p", { style: "font-size:17px" }, "Twee routes doen een voorstel; jij legt het niveau vast. ",
         h("button", { type: "button", class: "linkknop", "aria-expanded": String(s.hulp), onclick: () => zet({ hulp: !s.hulp }, false) }, "Wat betekent dit?"))),
     s.hulp && h("div", { class: "uitleg" },
       h("span", {}, "Het niveau komt uit het EU Cloud Sovereignty Framework (SEAL). Hoe hoger, hoe minder invloed van buiten de EU er mag zijn."),
-      h("span", {}, [1, 2, 3, 4].map((n, i) => [i ? " · " : "", h("strong", {}, c.niveaus[n]), ": " + c.niveau_uitleg[n]]))),
+      h("span", {}, [1, 2, 3, 4].map((n, i) => [i ? " · " : "", h("strong", {}, c.niveaus[n]), ": " + c.niveau_uitleg[n]])),
+      h("span", {}, "De classificatietoets is leidend. De DACC-matrix is een controle: komen ze verschillend uit, kijk dan waar het verschil zit en motiveer je keuze.")),
+    h("h2", {}, "Het voorstel"),
+    routes(),
+    h("h2", { id: "q1" }, "Leg het niveau vast"),
     h("div", { class: "niveaus", role: "radiogroup", "aria-labelledby": "q1" }, opties.map((n) =>
       h("button", { type: "button", class: "niveau", role: "radio", "aria-checked": String(s.seal === n), onclick: () => zet({ seal: n }) },
-        h("strong", {}, n ? c.niveaus[n] : "Weet ik niet"), h("span", {}, n ? "SEAL-" + n : "vraag na")))),
+        h("strong", {}, n ? c.niveaus[n] : "Nog niet"), h("span", {}, n ? "SEAL-" + n + (n === voorstel ? " · voorstel" : "") : "vraag na")))),
+    res?.seal_motivering_nodig && h("label", { class: "besluit-veld" },
+      h("span", {}, h("strong", {}, "Motivering. "), s.seal && voorstel && s.seal !== voorstel
+        ? "Je legt een ander niveau vast dan het voorstel (" + niveauNaam(c, voorstel) + "). Waarom?"
+        : "De routes komen verschillend uit. Waarom kies je dit niveau?"),
+      h("textarea", { rows: 3, onchange: (e) => zet({ sealMotivering: e.target.value }, false) }, s.sealMotivering || "")),
     s.seal === 0 && h("div", { class: "let-op" },
-      h("span", {}, "Geen probleem. Vraag het na bij de informatiemanager. Je kunt alvast verder: de tool rekent dan met ",
-        h("strong", {}, c.niveaus[c.parameters.seal_bij_onbekend]), " en zet dit als aanname in de export."),
+      h("span", {}, voorstel
+        ? ["Je kunt alvast verder: de tool rekent met het voorstel, ", h("strong", {}, niveauNaam(c, voorstel)), ". Leg het vast zodra het zeker is, eventueel na overleg met de informatiemanager."]
+        : ["Geen van de routes kan al iets voorstellen. Je kunt alvast verder: de tool rekent dan met ",
+           h("strong", {}, c.niveaus[c.parameters.seal_bij_onbekend]), " en zet dit als aanname in de export."]),
       h("a", { class: "knop wit klein", href: mailto("Welk SEAL-niveau heeft dit systeem?",
         "Hoi,\n\nVoor een aanbesteding wil ik weten welk SEAL-niveau (EU Cloud Sovereignty Framework) bij dit systeem hoort. Kun jij dat bepalen, eventueel met de classificatietoets?\n\nDank je!") }, "Stuur door")),
-    h("h2", {}, "SEAL-niveau per onderwerp"),
-    verfijnSamenvatting());
+    h("h2", {}, "Minimum per onderwerp (SOV)"),
+    h("p", { class: "hulp" }, "Per soevereiniteitsdoel geldt een minimum. De standaard volgt uit het niveau en de classificatie; wijk je af, motiveer dat dan. ",
+      "Het minimum bepaalt welke eisen in je bestek komen. De weging is die van het EU Cloud Sovereignty Framework."),
+    sovMinimum(),
+    res && h("span", { class: "hulp" }, toetsUitkomst(), " · ",
+      h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.CLASSIFICATIE }) }, "Pas de classificatie aan")));
 }
 
 function waarschuwing(eis) {
@@ -425,11 +523,11 @@ function document_(g) {
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
   const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: ", bronLink(x.eis), "."),
     x.eis.toetsing && [h("br"), "Toetsing: " + x.eis.toetsing]);
-  const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
+  const [sealKop, ...sealOnderbouwing] = sealRegels(c, s, res);
   return h("div", { class: "document", id: "document" },
     h("strong", { class: "titel" }, "PvE-fragment digitale autonomie · " + caseNaam),
-    h("span", {}, "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: navragen bij de informatiemanager)" : "") +
-      (afw.length ? "; per doel: " + afw.map((k) => c.doelen[k] + " " + niveauNaam(c, res["seal_sov_" + k])).join(", ") : "")),
+    h("span", {}, sealKop),
+    h("ul", {}, sealOnderbouwing.map((r) => h("li", {}, r.replace(/^- /, "")))),
     h("span", {}, "Conflicten en besluiten: " + conflictenVan(c, res).geraakt.length),
     h("ul", {}, conflictenVan(c, res).geraakt.map((k) => h("li", {}, h("strong", {}, k.id + " " + k.titel),
       " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + "). " + besluitTekst(k, (s.besluiten || {})[k.id])))),

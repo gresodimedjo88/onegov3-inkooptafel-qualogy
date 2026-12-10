@@ -1,0 +1,126 @@
+description: DACC-matrix (eigen versie van het team) - SEAL-niveau per kritikaliteit (K1-K4) en dataclassificatie (D1-D4)
+metadata:
+  bron: >-
+    Eigen matrix van het team (procesflow 0.3, stap 1b). De assen komen uit de challenge; de omschrijvingen
+    en de vakjes zijn van het team, niet uit de DACC-demo op Alkemio. Per stap zwaarder komt hij nooit lager uit.
+    Nog door niemand getoetst.
+k1:
+  description: Kritikaliteit K1 Laag
+  d1:
+    description: SEAL-niveau bij K1 Laag en D1 Openbaar
+    values:
+      2024-01-01:
+        value: 1
+    metadata:
+      unit: SEAL-niveau
+  d2:
+    description: SEAL-niveau bij K1 Laag en D2 Intern
+    values:
+      2024-01-01:
+        value: 1
+    metadata:
+      unit: SEAL-niveau
+  d3:
+    description: SEAL-niveau bij K1 Laag en D3 Vertrouwelijk
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d4:
+    description: SEAL-niveau bij K1 Laag en D4 Zeer gevoelig
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+k2:
+  description: Kritikaliteit K2 Midden
+  d1:
+    description: SEAL-niveau bij K2 Midden en D1 Openbaar
+    values:
+      2024-01-01:
+        value: 1
+    metadata:
+      unit: SEAL-niveau
+  d2:
+    description: SEAL-niveau bij K2 Midden en D2 Intern
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d3:
+    description: SEAL-niveau bij K2 Midden en D3 Vertrouwelijk
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d4:
+    description: SEAL-niveau bij K2 Midden en D4 Zeer gevoelig
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+k3:
+  description: Kritikaliteit K3 Hoog
+  d1:
+    description: SEAL-niveau bij K3 Hoog en D1 Openbaar
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d2:
+    description: SEAL-niveau bij K3 Hoog en D2 Intern
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d3:
+    description: SEAL-niveau bij K3 Hoog en D3 Vertrouwelijk
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+  d4:
+    description: SEAL-niveau bij K3 Hoog en D4 Zeer gevoelig
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+k4:
+  description: Kritikaliteit K4 Zeer hoog
+  d1:
+    description: SEAL-niveau bij K4 Zeer hoog en D1 Openbaar
+    values:
+      2024-01-01:
+        value: 2
+    metadata:
+      unit: SEAL-niveau
+  d2:
+    description: SEAL-niveau bij K4 Zeer hoog en D2 Intern
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+  d3:
+    description: SEAL-niveau bij K4 Zeer hoog en D3 Vertrouwelijk
+    values:
+      2024-01-01:
+        value: 3
+    metadata:
+      unit: SEAL-niveau
+  d4:
+    description: SEAL-niveau bij K4 Zeer hoog en D4 Zeer gevoelig
+    values:
+      2024-01-01:
+        value: 4
+    metadata:
+      unit: SEAL-niveau

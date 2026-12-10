@@ -58,6 +58,11 @@ def wetten() -> list[dict]:
 
 
 @cache
+def seal_routes() -> dict:
+    return _load(SUBMISSION / "seal_routes.yaml")
+
+
+@cache
 def conflicten() -> list[dict]:
     return _load(SUBMISSION / "conflicten.yaml")["conflicten"]
 

@@ -65,7 +65,8 @@ export const KEYS = { WIZARD_KEY, TOETS_KEY };
 // Een nieuwe wizardstaat, gevuld met een case.
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
-           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false };
+           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false,
+           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, besluiten: {} };
 }
 
 export async function wizardStaat() {
@@ -75,7 +76,8 @@ export async function wizardStaat() {
 
 // De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
 export function wizardInvoer(s, toets) {
-  const inv = { seal_niveau: s.seal, ...s.scope };
+  const inv = { seal_niveau: s.seal, ...s.scope, dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
+  for (const [k, n] of Object.entries(s.sovMin || {})) inv["seal_min_sov_" + k] = n || 0;
   if (s.volledig && toets) Object.assign(inv, toets.invoer);
   else Object.assign(inv, { oordeel_proceseigenaar: s.kort.pk, beschikbaarheid_kort: s.kort.b,
                             integriteit_kort: s.kort.i, vertrouwelijkheid_kort: s.kort.v });
@@ -89,7 +91,10 @@ export function uitvoerVariabelen(c) {
   return ["seal_gebruikt", "seal_is_aanname", "proceskritikaliteit", "proceskritikaliteit_reden", "beschikbaarheid",
           "integriteit", "vertrouwelijkheid", "beschikbaarheid_bepaald_door", "integriteit_bepaald_door",
           "vertrouwelijkheid_bepaald_door", "leveranciersafhankelijk",
-          ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).map((k) => "seal_sov_" + k),
+          ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).flatMap((k) => ["seal_sov_" + k, "seal_sov_" + k + "_standaard"]),
+          "dacc_k", "dacc_d", "dacc_k_voorstel", "dacc_d_voorstel", "dacc_k_voorstel_reden", "dacc_d_voorstel_reden",
+          "toets_k", "toets_d", "seal_route_toets", "seal_route_dacc", "seal_voorstel", "seal_voorstel_route",
+          "seal_routes_verschil", "seal_motivering_nodig", "seal_herkomst",
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
           ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
@@ -171,6 +176,38 @@ export function wetUitleg(c, res, w) {
 }
 
 export function niveauNaam(c, n) { return (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+
+// Stap 1: de routes naar een SEAL-voorstel (teksten; de uitkomsten komen van OpenFisca).
+export function route(c, id) { return c.seal_routes.routes.find((r) => r.id === id) || { naam: id, rol: "" }; }
+
+export function assen(c, k, d) {
+  const kn = c.seal_routes.kritikaliteit["k" + k], dn = c.seal_routes.data["d" + d];
+  return (kn ? "K" + k + " " + kn.naam : "K onbekend") + " · " + (dn ? "D" + d + " " + dn.naam : "D onbekend");
+}
+
+// Waar het niveau vandaan komt waarmee gerekend wordt.
+export function sealHerkomst(c, res) {
+  if (res.seal_herkomst === "vastgelegd") return "vastgelegd door de inkoper";
+  if (res.seal_herkomst === "voorstel") return "voorstel van de " + route(c, res.seal_voorstel_route).naam.toLowerCase() + ", nog niet vastgelegd";
+  return "aanname: niveau onbekend, navragen bij de informatiemanager";
+}
+
+// De SEAL-onderbouwing voor de export: routes, verschil, motivering, en het minimum per SOV.
+export function sealRegels(c, s, res) {
+  const r = (id, n, k, d) => route(c, id).naam + " (" + route(c, id).rol + "): " + (n ? "SEAL-" + n : "niet te bepalen") + ", " + assen(c, k, d);
+  const L = ["SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + " (" + sealHerkomst(c, res) + ")",
+    "- " + r("toets", res.seal_route_toets, res.toets_k, res.toets_d),
+    "- " + r("dacc", res.seal_route_dacc, res.dacc_k, res.dacc_d) + (s.dacc?.k || s.dacc?.d ? " (gekozen door de inkoper)" : " (voorstel uit de antwoorden)"),
+    "- " + c.seal_routes.verschil[res.seal_routes_verschil]];
+  if (res.seal_motivering_nodig) L.push("- Motivering: " + (s.sealMotivering || "nog niet ingevuld"));
+  for (const k of Object.keys(c.doelen)) {
+    const n = res["seal_sov_" + k], std = res["seal_sov_" + k + "_standaard"];
+    if ((s.sovMin || {})[k]) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + ", vastgelegd (standaard " +
+      niveauNaam(c, std) + "). Motivering: " + ((s.sovMotivering || {})[k] || "nog niet ingevuld"));
+    else if (n !== res.seal_gebruikt) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + " (uit de classificatie)");
+  }
+  return L;
+}
 
 // Leesbare uitleg bij een eis en zijn status (alleen tekst; de status komt van OpenFisca).
 export function uitleg(c, res, e, status, reden) {
@@ -262,10 +299,7 @@ export function mailto(onderwerp, tekst) {
 // Het PvE-fragment als Markdown.
 export function markdown(c, s, res, g) {
   const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
-  const L = ["# PvE-fragment digitale autonomie · " + caseNaam, "",
-    "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: niveau onbekend, navragen bij de informatiemanager)" : "")];
-  const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
-  for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
+  const L = ["# PvE-fragment digitale autonomie · " + caseNaam, "", ...sealRegels(c, s, res)];
   const kf = conflictenVan(c, res);
   L.push("", "## Conflicten en besluiten (" + kf.geraakt.length + ")");
   if (res.conflict_blokkeert) L.push("", "**Let op: een blokkerend conflict. Zo kan de inkoop niet door.**");

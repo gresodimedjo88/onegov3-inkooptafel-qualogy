@@ -14,7 +14,7 @@ import numpy as np
 from openfisca_core.periods import DateUnit
 from openfisca_core.variables import Variable
 
-from . import bronnen, conflicten, eisen, wetten
+from . import bronnen, conflicten, eisen, seal_routes, wetten
 from .entities import Inkoop
 
 
@@ -52,6 +52,10 @@ def _variabele(key: str, bibliotheek: list[dict], regels: list[dict]) -> type[Va
                     ander_open = np.any([~b for b, _ in anders], axis=0) if anders else False
                     kan = kan & ~ander_waar & ~(ander_open & rest_open)
             relevant |= kan
+        if key in seal_routes.DACC_VRAGEN:
+            # Zolang de inkoper geen SEAL-niveau vastlegt en de toets nog niets voorstelt, kan dit antwoord het
+            # voorstel van de DACC-matrix veranderen (en daarmee het niveau waarmee gerekend wordt).
+            relevant |= (inkoop("seal_niveau", period) == 0) & (inkoop("seal_route_toets", period) == 0)
         return relevant
 
     documentatie = "Eisen die ervan afhangen: " + (", ".join(e["id"] for e in afhankelijk) or "geen")

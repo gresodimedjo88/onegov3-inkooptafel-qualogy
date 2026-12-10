@@ -1,0 +1,66 @@
+# Stap 1 van de procesflow: het SEAL-niveau bepalen met twee routes, en een minimum per SOV.
+#
+# De routes leveren elk een voorstel; de inkoper legt het niveau vast (een voorstel is geen besluit).
+# De volgorde is de rangorde: de eerste route die een voorstel kan doen, is leidend. Een extra route
+# (bijvoorbeeld ATLAS) is een module in openfisca_inkooptafel/seal_routes.py plus een regel hier.
+#
+# De vakjes van de matrix en de ondergrens staan als parameters in
+# openfisca_inkooptafel/parameters/seal_routes/ (beleid als code: aanpassen zonder code).
+#
+# Concept: de omschrijvingen, de vakjes en de vertaling van de toets naar de assen zijn een voorstel van
+# het team en nog door niemand getoetst. De echte DACC-matrix staat alleen op Alkemio en komt niet in de repo.
+
+routes:
+  - id: toets
+    naam: Classificatietoets
+    rol: leidend
+    uitleg: >-
+      De uitkomst van de classificatietoets (stap 1) op de twee assen: proceskritikaliteit en beschikbaarheid
+      geven de kritikaliteit, de vertrouwelijkheid geeft de dataclassificatie.
+    assen:
+      kritikaliteit: "kritiek = K4; kern = K3 als B hoog is, anders K2; ondersteunend = K1"
+      data: "openbaar = D1; vertrouwelijk = D3; geheim = D4"
+  - id: dacc
+    naam: DACC-matrix (eigen versie)
+    rol: controle
+    uitleg: >-
+      De inkoper kiest de kritikaliteit en de dataclassificatie zelf. Antwoorden uit stap 0 geven een
+      voorstel; dat voorstel is altijd te overschrijven.
+    assen:
+      kritikaliteit: "kritiek proces of kritieke entiteit = K4; grote gevolgen voor burgers = K3; anders K2"
+      data: "bijzondere of geheime gegevens = D4; persoonsgegevens = D3; geen persoonsgegevens = D2"
+
+kritikaliteit:
+  k1: {naam: Laag, omschrijving: "Ondersteunend. Uitval is weken op te vangen, de hoofdtaak loopt door."}
+  k2: {naam: Midden, omschrijving: "Kerntaak. Uitval is een paar dagen op te vangen."}
+  k3: {naam: Hoog, omschrijving: "Dienstverlening aan inwoners of ketens hapert binnen een dag."}
+  k4: {naam: Zeer hoog, omschrijving: "Formeel kritiek of vitaal. Ernstige gevolgen na korte uitval, geen noodoplossing."}
+
+data:
+  d1: {naam: Openbaar, omschrijving: "Mag iedereen zien. Open data, publieksinformatie."}
+  d2: {naam: Intern, omschrijving: "Niet openbaar, geen persoonsgegevens. Bedrijfs-, beveiligings- of aanbestedingsinformatie."}
+  d3: {naam: Vertrouwelijk, omschrijving: "Persoonsgegevens zoals naam, adres, BSN of kenteken."}
+  d4: {naam: Zeer gevoelig, omschrijving: "Bijzondere persoonsgegevens of geheime informatie."}
+
+# Wat de tool zegt als de routes verschillen (seal_routes_verschil).
+verschil:
+  gelijk: Beide routes komen op hetzelfde niveau.
+  toets_hoger: >-
+    De toets komt hoger uit. De zwaarte zit in de proceskritikaliteit, de beschikbaarheid of de vertrouwelijkheid
+    uit de toets. Kijk of de kritikaliteit en de dataclassificatie in de matrix kloppen; de toets is leidend.
+  dacc_hoger: >-
+    De matrix komt hoger uit. De antwoorden over de inkoop wegen zwaarder dan de toets aangeeft. Bekijk de
+    proceskritikaliteit en de vertrouwelijkheid in de toets opnieuw, en motiveer je keuze.
+  onvolledig: Nog niet beide routes zijn te bepalen; vul de toets in of kies de kritikaliteit en de data.
+
+# Minimum per SOV (EU Cloud Sovereignty Framework v1.2.1): weging en waarop wordt beoordeeld.
+# Nederlandse vertaling door het team, nog laten toetsen.
+sov:
+  1: {weging: 15, beoordeeld_op: "Beslissingsbevoegdheid in de EU, waarborgen bij overname, EU-financiering, investeringen en banen in de EU, aansluiting op EU-initiatieven, doordraaien als de dienst stopt."}
+  2: {weging: 10, beoordeeld_op: "Toepasselijk recht, blootstelling aan extraterritoriale wetgeving, afdwingbare toegang door buitenlandse overheden, doorgiftebeperkingen, waar intellectueel eigendom ontstaat."}
+  3: {weging: 10, beoordeeld_op: "Sleutels alleen bij de klant, auditbare toegang, aantoonbaar verwijderen, opslag en verwerking in Europa, EU-controle over AI-modellen."}
+  4: {weging: 15, beoordeeld_op: "Migreren zonder lock-in, ondersteuning vanuit de EU, EU-talent, documentatie en broncode, EU-controle over kritieke onderaannemers."}
+  5: {weging: 20, beoordeeld_op: "Herkomst van hardware en firmware, waar software wordt gemaakt en bijgewerkt, afhankelijkheid van niet-EU-leveranciers, zicht op onderleveranciers."}
+  6: {weging: 15, beoordeeld_op: "Open interfaces, open licenties, transparante architectuur en datastromen, EU-onafhankelijkheid in rekenkracht."}
+  7: {weging: 10, beoordeeld_op: "Certificeringen, AVG, NIS2 en DORA, beveiligingsoperatie in de EU met toezicht op logs, tijdig melden, zelfstandig patchen, EU-auditrecht."}
+  8: {weging: 5, beoordeeld_op: "Energie-efficiëntie, circulaire hardware, openheid over uitstoot en water, hernieuwbare energie."}

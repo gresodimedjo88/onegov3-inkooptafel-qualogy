@@ -84,3 +84,23 @@ class ConflictStatus(Enum):
     niet = "Geen conflict"
     mogelijk = "Mogelijk: hangt af van een open vraag"
     geraakt = "Conflict"
+
+
+class DaccKritikaliteit(Enum):
+    """De kritikaliteit op de DACC-matrix (eigen versie). onbekend = neem het voorstel uit stap 0."""
+
+    onbekend = "Neem het voorstel"
+    k1 = "K1 Laag"
+    k2 = "K2 Midden"
+    k3 = "K3 Hoog"
+    k4 = "K4 Zeer hoog"
+
+
+class DaccData(Enum):
+    """De dataclassificatie op de DACC-matrix (eigen versie). onbekend = neem het voorstel uit stap 0."""
+
+    onbekend = "Neem het voorstel"
+    d1 = "D1 Openbaar"
+    d2 = "D2 Intern"
+    d3 = "D3 Vertrouwelijk"
+    d4 = "D4 Zeer gevoelig"
