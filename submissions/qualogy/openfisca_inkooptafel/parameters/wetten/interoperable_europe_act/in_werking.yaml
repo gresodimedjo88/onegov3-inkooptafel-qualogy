@@ -1,0 +1,9 @@
+description: "De Interoperable Europe Act is van toepassing (vanaf 12 juli 2024)"
+reference: https://eur-lex.europa.eu/eli/reg/2024/903/oj
+values:
+  1900-01-01:
+    value: false
+  2024-07-12:
+    value: true
+metadata:
+  bron: "De interoperabiliteitsbeoordeling (art. 3) geldt vanaf 12 januari 2025."

@@ -1,0 +1,9 @@
+description: "De Archiefwet is van toepassing"
+reference: https://wetten.overheid.nl/BWBR0007376
+values:
+  1900-01-01:
+    value: false
+  1996-01-01:
+    value: true
+metadata:
+  bron: "Archiefwet 1995, in werking sinds 1 januari 1996. Een nieuwe Archiefwet is aangenomen; pas de datum en bron aan als die in werking treedt."

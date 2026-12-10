@@ -1,0 +1,7 @@
+description: "De WGBO is van toepassing (vanaf 1 april 1995)"
+reference: https://wetten.overheid.nl/BWBR0005290
+values:
+  1900-01-01:
+    value: false
+  1995-04-01:
+    value: true

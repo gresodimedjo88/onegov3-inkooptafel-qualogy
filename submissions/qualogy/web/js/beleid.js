@@ -138,7 +138,7 @@ function render() {
           const q = c.vragen.find((x) => x.key === k);
           return (q?.short || k) + ": " + v.map((n) => q?.options.find((o) => o.naam === n)?.label ?? n).join(" of ");
         }).join(" · ")),
-        h("td", {}, datum(w.in_werking_vanaf)),
+        h("td", {}, w.in_werking_vanaf ? datum(w.in_werking_vanaf) : "niet vastgelegd"),
         h("td", {}, w.eisen.join(", "))))))),
     ...eigenBeleid(),
     h("h2", {}, "De bibliotheek, per bron"), bibliotheek(),

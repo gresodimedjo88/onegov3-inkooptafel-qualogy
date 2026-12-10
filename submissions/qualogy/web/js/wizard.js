@@ -533,7 +533,7 @@ function kadersBlok() {
         h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
       h("div", { class: "body" }, h("span", { class: "meta" }, wetLink(w, true), ", " + w.artikel), h("span", {}, wetUitleg(c, res, w)),
         open && h("span", {}, w.omschrijving), open && extra && h("span", { class: "meta" }, extra),
-        open && h("span", { class: "meta" }, "In werking vanaf " + datum(w.in_werking_vanaf))));
+        open && h("span", { class: "meta" }, w.in_werking_vanaf ? "In werking vanaf " + datum(w.in_werking_vanaf) : "Ingangsdatum niet vastgelegd")));
   }));
   return blok("blok-2b", "2b Wetten die van toepassing zijn (" + gelden.length + ")",
     h("p", { class: "hulp" }, "OpenFisca toetst per wet of hij voor deze inkoop geldt. De eisen die uit deze wetten volgen, staan in je eisenpakket onder Wettelijke eisen, op elk niveau."),

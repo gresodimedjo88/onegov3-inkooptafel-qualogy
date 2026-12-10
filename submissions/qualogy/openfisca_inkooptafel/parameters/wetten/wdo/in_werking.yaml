@@ -1,0 +1,9 @@
+description: "De Wet digitale overheid is van toepassing (vanaf 1 juli 2023)"
+reference: https://wetten.overheid.nl/BWBR0048156
+values:
+  1900-01-01:
+    value: false
+  2023-07-01:
+    value: true
+metadata:
+  bron: "Het Besluit digitale toegankelijkheid overheid geldt al sinds 1 juli 2018."

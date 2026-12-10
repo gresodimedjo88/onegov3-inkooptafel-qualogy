@@ -1,0 +1,7 @@
+description: "De Wet open overheid is van toepassing (vanaf 1 mei 2022)"
+reference: https://wetten.overheid.nl/BWBR0045754
+values:
+  1900-01-01:
+    value: false
+  2022-05-01:
+    value: true

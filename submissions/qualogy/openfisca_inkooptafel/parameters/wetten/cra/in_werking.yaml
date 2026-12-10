@@ -1,0 +1,9 @@
+description: "De Cyber Resilience Act is in werking getreden (10 december 2024)"
+reference: https://eur-lex.europa.eu/eli/reg/2024/2847/oj
+values:
+  1900-01-01:
+    value: false
+  2024-12-10:
+    value: true
+metadata:
+  bron: "Meldplicht vanaf 11 september 2026, overige eisen vanaf 11 december 2027. Een contract dat nu wordt gesloten loopt daar overheen, dus de tool neemt de eisen nu al op."

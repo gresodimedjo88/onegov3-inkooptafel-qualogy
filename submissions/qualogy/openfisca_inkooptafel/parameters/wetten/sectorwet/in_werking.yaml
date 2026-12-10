@@ -1,0 +1,6 @@
+description: "De sectorwet van de ondersteunde wettelijke taak is van toepassing"
+values:
+  1900-01-01:
+    value: true
+metadata:
+  bron: "Verschilt per sectorwet (bijv. Wet BAG, Wet BRP); de tool neemt aan dat die al geldt."

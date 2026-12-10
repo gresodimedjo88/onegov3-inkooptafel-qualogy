@@ -21,11 +21,12 @@ wetten:
       Verwerkt een leverancier persoonsgegevens in opdracht van de gemeente, dan is hij verwerker.
       De verwerking wordt geregeld in een overeenkomst met de afspraken uit artikel 28 lid 3:
       verwerken alleen op instructie, geheimhouding, beveiliging (art. 32), subverwerkers alleen met
-      toestemming, bijstand bij rechten van betrokkenen, en teruggave of verwijdering na afloop.
+      toestemming (art. 28 lid 2 en 4), bijstand bij rechten van betrokkenen en bij datalekken (art. 33),
+      en teruggave of verwijdering na afloop.
     voorwaarden:
       leverancier_beheert_dienst: true
       persoonsgegevens: true
-    eisen: [AVG-VERWERKERSOVEREENKOMST]
+    eisen: [AVG-VERWERKERSOVEREENKOMST, AVG-SUBVERWERKERS, AVG-BEVEILIGING, AVG-DATALEK]
 
   - id: avg_doorgifte
     wet: avg
@@ -52,7 +53,7 @@ wetten:
     voorwaarden:
       leverancier_beheert_dienst: true
       onder_cbw: true
-    eisen: [CBW-KETENBEVEILIGING]
+    eisen: [CBW-KETENBEVEILIGING, CBW-INCIDENTMELDING]
 
   - id: data_act_overstappen
     wet: data-act
@@ -66,4 +67,182 @@ wetten:
       toegestaan (art. 29).
     voorwaarden:
       cloud: true
-    eisen: [DA-OVERSTAPPEN]
+    eisen: [DA-OVERSTAPPEN, DA-OVERSTAPKOSTEN, DA-EXPORT]
+
+  - id: avg_dpia
+    wet: avg
+    artikel: art. 35 en art. 28 lid 3 sub f
+    titel: Gegevensbeschermingseffectbeoordeling (DPIA)
+    omschrijving: >-
+      Is een verwerking waarschijnlijk een hoog risico voor betrokkenen, zoals bij bijzondere of
+      strafrechtelijke persoonsgegevens, dan voert de verwerkingsverantwoordelijke vooraf een DPIA uit.
+      De verwerker helpt daarbij.
+    voorwaarden:
+      persoonsgegevens: true
+      zeer_gevoelig: true
+    eisen: [AVG-DPIA-MEDEWERKING]
+
+  - id: data_act_overheidstoegang
+    wet: data-act
+    artikel: art. 32
+    titel: Toegang door overheden buiten de EU
+    omschrijving: >-
+      Een aanbieder van een gegevensverwerkingsdienst neemt redelijke technische, juridische en
+      organisatorische maatregelen tegen onrechtmatige toegang door overheden buiten de EU tot
+      niet-persoonsgebonden gegevens die hij in de EU bewaart.
+    voorwaarden:
+      cloud: true
+    eisen: [DA-OVERHEIDSTOEGANG]
+
+  - id: ai_act_risicoklasse
+    wet: ai-act
+    artikel: art. 5, 6 en 50
+    titel: Risicoklasse van het AI-systeem
+    omschrijving: >-
+      Wie een AI-systeem inzet, moet weten in welke klasse het valt: verboden (art. 5), hoog risico
+      (art. 6) of met een transparantieplicht (art. 50). Daaruit volgen de plichten van aanbieder en
+      gebruiksverantwoordelijke. De verboden gelden sinds 2 februari 2025, de meeste andere plichten
+      vanaf 2 augustus 2026.
+    voorwaarden:
+      ai: true
+    eisen: [AI-RISICOKLASSE]
+
+  - id: ai_act_hoog_risico
+    wet: ai-act
+    artikel: art. 12-14, 26 en 27
+    titel: Hoog-risico-AI bij de overheid
+    omschrijving: >-
+      Zet een overheid een hoog-risico-AI-systeem in dat burgers raakt, dan gelden logging, menselijk
+      toezicht en een grondrechteneffectbeoordeling (art. 27). De overheid is daarvoor afhankelijk van
+      wat de aanbieder levert.
+    voorwaarden:
+      ai: true
+      hoge_burgerimpact: true
+    eisen: [AI-HOOG-RISICO]
+
+  - id: ai_act_transparantie
+    wet: ai-act
+    artikel: art. 50
+    titel: Transparantie bij AI voor burgers
+    omschrijving: >-
+      Communiceren burgers met een AI-systeem, of krijgen ze door AI gemaakte inhoud te zien, dan moet
+      dat voor hen herkenbaar zijn. Deze plicht geldt vanaf 2 augustus 2026.
+    voorwaarden:
+      ai: true
+      burgerportaal: true
+    eisen: [AI-TRANSPARANTIE]
+
+  - id: cra_producten
+    wet: cra
+    artikel: art. 13-14 en bijlage I
+    titel: Producten met digitale elementen
+    omschrijving: >-
+      Software die op de markt wordt gebracht, moet voldoen aan de essentiële cybereisen van de Cyber
+      Resilience Act. De fabrikant behandelt kwetsbaarheden en meldt actief misbruikte kwetsbaarheden
+      vanaf 11 september 2026; de overige eisen gelden vanaf 11 december 2027 en raken contracten die
+      daarna doorlopen.
+    voorwaarden:
+      soort_inkoop: [licenties, applicatie]
+    eisen: [CRA-KWETSBAARHEDEN, CRA-CONFORMITEIT]
+
+  - id: wwke_continuiteit
+    wet: wwke
+    artikel: weerbaarheidsplicht (CER-richtlijn art. 13)
+    titel: Weerbaarheid van kritieke entiteiten
+    omschrijving: >-
+      Een kritieke entiteit neemt maatregelen om haar essentiële diensten te blijven leveren bij
+      verstoringen, ook als een leverancier uitvalt.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+      kritieke_entiteit: true
+    eisen: [WWKE-CONTINUITEIT]
+
+  - id: archiefwet_bewaren
+    wet: archiefwet
+    artikel: zorgplicht voor archiefbescheiden
+    titel: Archiefbescheiden bewaren, vernietigen en overbrengen
+    omschrijving: >-
+      Overheidsinformatie valt onder de Archiefwet, ook als die bij een leverancier staat. De
+      organisatie moet bewaartermijnen kunnen toepassen, aantoonbaar kunnen vernietigen en blijvend te
+      bewaren informatie kunnen overbrengen.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+    eisen: [ARCHIEF-BEWAREN-VERNIETIGEN]
+
+  - id: woo_vindbaar
+    wet: woo
+    artikel: openbaarmaking op verzoek
+    titel: Informatie vindbaar voor Woo-verzoeken
+    omschrijving: >-
+      Informatie bij een leverancier blijft onder de Wet open overheid vallen. De organisatie moet die
+      kunnen doorzoeken en leveren om binnen de wettelijke termijn op een Woo-verzoek te beslissen.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+    eisen: [WOO-VINDBAAR]
+
+  - id: wdo_burgerportaal
+    wet: wdo
+    artikel: Besluit digitale toegankelijkheid overheid en beveiligde verbinding
+    titel: Websites en apps voor burgers
+    omschrijving: >-
+      Websites en apps van de overheid moeten digitaal toegankelijk zijn en een beveiligde verbinding
+      gebruiken (HTTPS en HSTS).
+    voorwaarden:
+      burgerportaal: true
+    eisen: [WDO-TOEGANKELIJKHEID, WDO-HTTPS]
+
+  - id: iea_interoperabiliteit
+    wet: interoperable-europe-act
+    artikel: art. 3
+    titel: Interoperabiliteitsbeoordeling
+    omschrijving: >-
+      Voor een nieuwe of ingrijpend gewijzigde digitale overheidsdienst die gegevens uitwisselt met
+      overheden in andere lidstaten, voert de organisatie een interoperabiliteitsbeoordeling uit.
+    voorwaarden:
+      grensoverschrijdend: true
+    eisen: [IEA-INTEROPERABILITEIT]
+
+  - id: sectorwet_termijnen
+    wet: sectorwet
+    artikel: termijnen en plichten uit de sectorwet
+    titel: Wettelijke taak met vaste termijnen
+    omschrijving: >-
+      Ondersteunt de oplossing een wettelijke taak (zoals de BAG of de BRP), dan moet de organisatie de
+      termijnen en plichten uit die wet blijven halen, ook bij een storing bij de leverancier.
+    voorwaarden:
+      wettelijke_taak: true
+    eisen: [SECTOR-WETTELIJKE-TERMIJNEN]
+
+  - id: zorg_informatiebeveiliging
+    wet: nen-7510
+    artikel: NEN 7510 (verplicht via het Besluit elektronische gegevensverwerking door zorgaanbieders)
+    titel: Informatiebeveiliging in de zorg
+    omschrijving: >-
+      Zorgaanbieders die gegevens elektronisch verwerken, moeten voldoen aan NEN 7510. Beheert een
+      leverancier de dienst, dan moet hij dat ook.
+    voorwaarden:
+      zorg: true
+      leverancier_beheert_dienst: true
+    eisen: [ZORG-NEN7510]
+
+  - id: wgbo_dossier
+    wet: wgbo
+    artikel: art. 7:454-7:456 BW
+    titel: Medisch dossier bewaren
+    omschrijving: >-
+      Een zorgverlener bewaart het medisch dossier in principe twintig jaar en geeft de patiënt inzage
+      en een afschrift. Dat moet ook kunnen als het dossier bij een leverancier staat.
+    voorwaarden:
+      zorg: true
+    eisen: [ZORG-BEWAARTERMIJN]
+
+  - id: fsr_melding
+    wet: fsr
+    artikel: art. 28-29
+    titel: Melding van buitenlandse subsidies
+    omschrijving: >-
+      Bij een aanbesteding met een geraamde waarde vanaf 250 miljoen euro melden inschrijvers buitenlandse
+      financiële bijdragen, of verklaren ze dat die er niet zijn.
+    voorwaarden:
+      raming_boven_fsr: true
+    eisen: [FSR-MELDING]
