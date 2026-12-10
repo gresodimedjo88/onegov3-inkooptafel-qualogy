@@ -170,6 +170,7 @@ function paneel() {
   const huidig = fase(s.stap);
   const g = res ? groepeer(c, res) : null;
   el.append(h("nav", { class: "paneel", "aria-label": "Waar je bent in het proces" },
+    caseKiezer(),
     h("span", { class: "paneel-kop" }, "Waar ben je?"),
     h("ol", {}, FASEN.map((f) => {
       const status = f === huidig ? "nu" : f.nr < huidig.nr ? "klaar" : "";
@@ -185,6 +186,23 @@ function paneel() {
     }))));
 }
 
+// Een voorbeeldcase laden: de antwoorden van de case, op het scherm waar je bent (of stap 0 vanaf de start).
+function laadCase(key, stap = s.stap || S.BEHOEFTE) {
+  const x = c.cases.find((y) => y.key === key);
+  if (!x) return;
+  scrollDoel = null;
+  zet(caseStaat(x, { stap, rol: s.rol || "inkoper", flow: 2 }));
+  window.scrollTo({ top: 0 });
+}
+
+// Bovenaan het paneel: welke voorbeeldcase is geladen, en een andere kiezen.
+function caseKiezer() {
+  return h("label", { class: "case-kiezer" }, h("span", { class: "paneel-kop" }, "Voorbeeldcase"),
+    h("select", { onchange: (e) => laadCase(e.target.value) },
+      !c.cases.some((x) => x.key === s.caseKey) && h("option", { value: "", selected: true }, "Eigen inkoop"),
+      c.cases.map((x) => h("option", { value: x.key, selected: x.key === s.caseKey }, x.label))));
+}
+
 function start() {
   return h("section", { style: "display:flex;flex-direction:column;gap:24px" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
@@ -196,7 +214,12 @@ function start() {
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "inkoper" }) },
         h("strong", {}, "Ik ben inkoper"), h("span", {}, "Ik wil eisen en gunningscriteria die ik in mijn bestek kan zetten."), h("span", { class: "start" }, "Start ›")),
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "im" }) },
-        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de classificatietoets."), h("span", { class: "start" }, "Start ›"))));
+        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de classificatietoets."), h("span", { class: "start" }, "Start ›"))),
+    h("h2", {}, "Of begin met een voorbeeld"),
+    h("p", { class: "hulp" }, "Vier inkopen uit de challenge, met de antwoorden al ingevuld. Je kunt alles daarna aanpassen."),
+    h("div", { class: "rollen cases" }, c.cases.map((x) =>
+      h("button", { type: "button", class: "rol", onclick: () => laadCase(x.key, S.BEHOEFTE) },
+        h("strong", {}, x.label), h("span", {}, x.name + " · " + niveauNaam(c, x.seal)), h("span", { class: "start" }, "Laad ›")))));
 }
 
 // --- Stap 0: behoeftestelling -----------------------------------------------
