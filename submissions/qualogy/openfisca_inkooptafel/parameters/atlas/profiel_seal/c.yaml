@@ -1,0 +1,7 @@
+description: SEAL-niveau bij ATLAS-profiel C
+values:
+  2024-01-01:
+    value: 4
+metadata:
+  unit: SEAL-niveau
+  bron: Procesflow (mockup inkooptafel-tool.html, PROFIEL_SEAL); ATLAS SVB v0.7.

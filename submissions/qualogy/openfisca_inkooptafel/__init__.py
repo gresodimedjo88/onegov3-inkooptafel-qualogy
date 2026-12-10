@@ -1,9 +1,9 @@
-"""OpenFisca-model van de Inkooptafel: van classificatietoets en inkoopfeiten naar een eisenset.
+"""OpenFisca-model van de Inkooptafel: van behoeftestelling en ATLAS naar een eisenset.
 
 Alle beslissingen staan hier als OpenFisca-variabelen en -parameters:
 
-- toets.py          de classificatietoets (volledig en kort): proceskritikaliteit, B, I, V;
-- soevereiniteit.py de regels die de toetsuitkomst vertalen naar een SEAL-niveau per doel;
+- atlas.py          ATLAS (stap 1a): stelknoppen, profiel, SEAL-voorstel, en daaruit B, I, V en proceskritikaliteit;
+- soevereiniteit.py de regels die B, I, V en proceskritikaliteit vertalen naar een SEAL-niveau per doel;
 - eisen.py          per eis uit requirements.yaml: opgenomen, open of weggelaten, met reden;
 - feiten.py         de feiten over de inkoop (uit questions.yaml) en het SEAL-niveau.
 

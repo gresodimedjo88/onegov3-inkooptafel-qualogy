@@ -3,7 +3,7 @@
 // Elke stap is één scherm; de onderdelen in het navigatiepaneel springen naar een blok op dat scherm.
 import { afgeleid, assen, behoefteVraag, bereken, beslisspoor, besluitTekst, bewaar, bronLink, caseNaam, caseStaat, CONFLICT_TYPE, conflictOpen, conflictVraag,
          datum, details, download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown, niveauNaam, pakket, route,
-         sealRegels, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wegingen, wetLink, wetUitleg, wizardInvoer, wizardStaat, zichtbaar } from "./common.js";
+         sealRegels, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wegingen, wetLink, wetUitleg, wizardInvoer, wizardStaat, zichtbaar } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -25,9 +25,9 @@ const FASEN = [
     output: "Vlaggen en afgeleide vlaggen (drempels, persoonsgegevens), en de functionele behoefte voor bovenaan het pakket.",
     waarom: "De vlaggen bepalen welke wetten, eisen en conflicten gelden." },
   { nr: 1, titel: "SEAL bepalen", schermen: [S.SEAL],
-    input: "De classificatie van het proces, en de vlaggen uit stap 0 als voorstel voor de DACC-matrix.",
-    wat: "De classificatietoets is leidend, de DACC-matrix (eigen versie) controleert. Daarna per SOV het minimum.",
-    output: "Een vastgelegd SEAL-niveau met motivering, en een minimum per SOV-1 tot en met SOV-8.",
+    input: "Vlaggen uit stap 0 (als voorstel), ATLAS-stelknoppen, DACC (eigen versie): kritikaliteit maal dataclassificatie.",
+    wat: "ATLAS geeft het profiel (leidend), DACC (eigen versie, twee assen) controleert. Ondergrens SEAL-2. Daarna per SOV het minimum.",
+    output: "Vastgesteld SEAL-niveau met motivering, en een minimum per SOV-1 tot en met SOV-8.",
     waarom: "De inkoper legt het niveau vast, niet de tool." },
   { nr: 2, titel: "Kaders en conflicten", schermen: [S.ENGINE],
     input: "De vlaggen (stap 0), het SEAL-niveau en het minimum per SOV (stap 1), de wetten en de conflictregels.",
@@ -62,14 +62,7 @@ function naarVraag(key) {
   const hoofd = !zichtbaar(q, s.scope) && Object.keys(q.als)[0];
   return { stap: S.BEHOEFTE, anker: "vraag-" + (hoofd || q.key) };
 }
-const KORT = [
-  { key: "pk", label: "Hoe belangrijk is het proces?", opties: [["ondersteunend", "Ondersteunend"], ["kern", "Kern"], ["kritiek", "Kritiek"]] },
-  { key: "b", label: "Hoe erg is een dag uitval?", opties: [["laag", "Op te vangen"], ["hoog", "Direct merkbaar"]] },
-  { key: "i", label: "Hoe erg zijn fouten in de gegevens?", opties: [["laag", "Beperkt"], ["hoog", "Groot"]] },
-  { key: "v", label: "Hoe vertrouwelijk zijn de gegevens?",
-    opties: [["openbaar", "Openbaar"], ["vertrouwelijk", "Vertrouwelijk"], ["geheim", "Geheim"], ["niet_ingevuld", "Weet ik niet"]] },
-];
-const LAAG = { wet: "Wet (ondergrens)", contractvoorwaarden: "Contractvoorwaarden", normen: "Normen en kaders", classificatie: "Uit de classificatie" };
+const LAAG = { wet: "Wet (ondergrens)", contractvoorwaarden: "Contractvoorwaarden", normen: "Normen en kaders", classificatie: "Uit de classificatie (ATLAS)" };
 
 // Waar het scherm na een klik in het paneel naartoe scrolt, en welk onderdeel daar actief is.
 let scrollDoel = null;
@@ -78,7 +71,7 @@ const actief = {};
 async function herbereken() {
   const nr = ++teller;
   try {
-    const r = await bereken({ i: wizardInvoer(c, s, toetsStaat()) }, uitvoerVariabelen(c));
+    const r = await bereken({ i: wizardInvoer(c, s) }, uitvoerVariabelen(c));
     if (nr !== teller) return;
     res = r.i;
     fouten = null;
@@ -120,13 +113,6 @@ function blok(id, titel, ...inhoud_) {
   return h("section", { class: "blok", id, "aria-labelledby": id + "-kop" }, h("h2", { id: id + "-kop" }, titel), ...inhoud_);
 }
 
-function kortToets() {
-  if (!res) return "";
-  const sc = (x) => (x ? x : "?");
-  return "Proces " + res.proceskritikaliteit.replace("_", " ") + " · B " + sc(res.beschikbaarheid) + " · I " + sc(res.integriteit) +
-    " · V " + res.vertrouwelijkheid.replace("_", " ");
-}
-
 // --- Navigatiepaneel --------------------------------------------------------
 
 // Een korte uitkomst per stap, onder de titel in het paneel.
@@ -154,7 +140,7 @@ function subnav(f, g) {
       subItem(S.BEHOEFTE, "Vlaggen", "blok-vlaggen"));
   }
   if (f.nr === 1) {
-    return h("ol", { class: "sub" }, [["blok-1a", "1a Classificatie"], ["blok-1b", "1b DACC-matrix"], ["blok-1c", "1c Vastleggen"], ["blok-1d", "1d Minimum per SOV"]]
+    return h("ol", { class: "sub" }, [["blok-1a", "1a ATLAS"], ["blok-1b", "1b DACC-matrix"], ["blok-1c", "1c Vastleggen"], ["blok-1d", "1d Minimum per SOV"]]
       .map(([id, label]) => subItem(S.SEAL, label, id)));
   }
   const p = res && g ? pakket(c, s, res, g) : null;
@@ -220,7 +206,7 @@ function start() {
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "inkoper" }) },
         h("strong", {}, "Ik ben inkoper"), h("span", {}, "Ik wil eisen en gunningscriteria die ik in mijn bestek kan zetten."), h("span", { class: "start" }, "Start ›")),
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "im" }) },
-        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de classificatietoets."), h("span", { class: "start" }, "Start ›"))),
+        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de stelknoppen van ATLAS."), h("span", { class: "start" }, "Start ›"))),
     h("h2", {}, "Of begin met een voorbeeld"),
     h("p", { class: "hulp" }, "Vier inkopen uit de challenge, met de antwoorden al ingevuld. Je kunt alles daarna aanpassen."),
     h("div", { class: "rollen cases" }, c.cases.map((x) =>
@@ -309,39 +295,55 @@ function behoefte() {
 
 // --- Stap 1: SEAL bepalen ---------------------------------------------------
 
-function toetsUitkomst() {
+const ATLAS = c.atlas;
+const atlasStaat = () => s.atlas || {};
+const zetAtlas = (patch) => zet({ atlas: { ...atlasStaat(), ...patch } });
+
+function afgeleidUitkomst() {
   if (!res) return "";
   const s2 = (x) => (x ? x + " van 5" : "onbekend");
   return "Proces " + res.proceskritikaliteit.replace("_", " ") + " · beschikbaarheid " + s2(res.beschikbaarheid) +
     " · integriteit " + s2(res.integriteit) + " · vertrouwelijkheid " + res.vertrouwelijkheid.replace("_", " ");
 }
 
-// 1a: de korte of de volledige classificatietoets.
-function classificatieBlok() {
-  const toets = toetsStaat();
-  const vragen = [];
-  if (s.volledig && toets) {
-    vragen.push(h("div", { class: "info" },
-      h("strong", {}, "Je gebruikt de uitkomst van de volledige classificatietoets."),
-      toets.object && h("span", {}, "Toets voor: " + toets.object),
-      h("span", {}, h("a", { href: "toets.html" }, "Bekijk of wijzig de toets ›"), " · ",
-        h("button", { type: "button", class: "linkknop", onclick: () => zet({ volledig: false }) }, "Gebruik de korte vragen"))));
-  } else {
-    for (const q of KORT) {
-      vragen.push(h("fieldset", {}, h("legend", {}, q.label), h("div", { class: "pillen", role: "radiogroup" },
-        q.opties.map(([w, l]) => pil(s.kort[q.key], w, l, () => zet({ kort: { ...s.kort, [q.key]: w }, volledig: false }))))));
-    }
-    vragen.push(h("span", { class: "hulp" }, "Liever alle vragen van de toets? ",
-      h("a", { href: "toets.html" }, "Open de volledige classificatietoets ›")));
-  }
-  return blok("blok-1a", "1a Classificatie (leidend)",
-    h("p", { class: "hulp" }, "De classificatietoets weegt het proces en de beschikbaarheid, integriteit en vertrouwelijkheid van de gegevens."),
+// Eén stelknop: vier standen, de stand van het voorstel gemarkeerd. Zonder keuze rekent OpenFisca met het voorstel.
+function stelknop(k) {
+  const gekozen = atlasStaat()[k.id] || 0;
+  const stand = res ? res["atlas_" + k.id] : gekozen;
+  const voorstel = res ? res["atlas_" + k.id + "_voorstel"] : 0;
+  return h("fieldset", { class: "knop-atlas" },
+    h("legend", {}, h("strong", {}, k.titel), h("span", { class: "sovtag" }, k.dimensie)),
+    h("span", {}, k.vraag),
+    h("details", {}, h("summary", {}, "Hulpvragen"), h("span", { class: "hulp" }, k.hulp)),
+    h("div", { class: "standen", role: "radiogroup", "aria-label": k.titel }, [1, 2, 3, 4].map((n) =>
+      h("button", { type: "button", class: "stand" + (n === voorstel ? " voorstel" : ""), role: "radio", "aria-checked": String(stand === n),
+        title: k.standen[n - 1], onclick: () => zetAtlas({ [k.id]: gekozen === n ? 0 : n }) },
+        h("strong", {}, String(n)), h("span", {}, ATLAS.standen[n - 1]), n === voorstel ? h("span", { class: "meta" }, "voorstel") : null))),
+    h("span", { class: "hulp" }, stand ? "Stand " + stand + (gekozen ? "" : " (voorstel)") + ": " + k.standen[stand - 1]
+      : "Nog geen stand. Kies er een, of beantwoord in stap 0 de vragen die een voorstel geven."));
+}
+
+// 1a: ATLAS, de leidende route.
+function atlasBlok() {
+  const a = atlasStaat();
+  const open = ATLAS.knoppen.filter((k) => !a[k.id] && res && res["atlas_" + k.id + "_voorstel"]);
+  return blok("blok-1a", "1a " + ATLAS.naam + " (leidend)",
+    h("p", { class: "hulp" }, "Zet de zes stelknoppen. De vlaggen uit stap 0 doen per knop een voorstel; jij beslist."),
     s.rol === "inkoper" && h("div", { class: "uitleg" },
-      h("span", {}, "Deze vragen beantwoordt meestal de informatiemanager. Weet je het niet, vraag het dan na; je kunt alvast verder.")),
-    vragen,
-    h("div", { class: "info", "aria-live": "polite" }, h("strong", {}, "Uitkomst van de classificatie"),
-      res ? [h("span", {}, toetsUitkomst()),
-             h("span", { class: "hulp" }, c.afgeleid.map((a) => a.short + ": " + String(res[a.key]).replace("onbekend", "nog onbekend")).join(" · ") +
+      h("span", {}, "Deze knoppen zet meestal de informatiemanager. Weet je het niet, vraag het dan na; je kunt alvast verder met de voorstellen.")),
+    h("fieldset", {}, h("legend", {}, h("strong", {}, ATLAS.kroonjuweel.titel)),
+      h("span", { class: "hulp" }, ATLAS.kroonjuweel.vraag),
+      h("div", { class: "pillen", role: "radiogroup" },
+        [["ja", "Ja"], ["nee", "Nee"], ["", "Weet ik niet"]].map(([w, l]) => pil(a.kj || "", w, l, () => zetAtlas({ kj: w }))))),
+    h("button", { type: "button", class: "knop wit klein", style: "align-self:flex-start", disabled: !open.length || null,
+      onclick: () => zetAtlas(Object.fromEntries(open.map((k) => [k.id, res["atlas_" + k.id + "_voorstel"]]))) },
+      "Alle voorstellen overnemen"),
+    ATLAS.knoppen.map(stelknop),
+    h("div", { class: "info", "aria-live": "polite" }, h("strong", {}, "Uitkomst van ATLAS"),
+      res ? [h("span", {}, res.atlas_profiel ? "Profiel " + res.atlas_profiel + ": " + niveauNaam(c, res.seal_route_atlas) + ". " + res.atlas_profiel_reden
+                                             : res.atlas_profiel_reden),
+             h("span", { class: "hulp" }, afgeleidUitkomst()),
+             h("span", { class: "hulp" }, c.afgeleid.map((x) => x.short + ": " + String(res[x.key]).replace("onbekend", "nog onbekend")).join(" · ") +
                " (bepaalt eisen zoals uitwijk en audittrail)")] : h("span", { class: "laden" }, "Rekenen…")));
 }
 
@@ -350,66 +352,55 @@ const DACC_REDEN = { kritiek_proces: "het proces is kritiek", kritieke_entiteit:
   hoge_burgerimpact: "uitval raakt inwoners of ketens snel", zeer_gevoelig: "er zijn bijzondere of geheime gegevens" };
 
 function daccReden(as) {
-  if (as === "k") return res.dacc_k_voorstel_reden ? "Voorstel, want " + DACC_REDEN[res.dacc_k_voorstel_reden] + "." : "Voorstel K2: geen antwoord in de behoeftestelling wijst op meer.";
-  if (!res.dacc_d_voorstel) return "Nog geen voorstel: beantwoord de vraag over persoonsgegevens.";
-  if (res.dacc_d_voorstel_reden === "zeer_gevoelig") return "Voorstel, want " + DACC_REDEN.zeer_gevoelig + ".";
-  return res.dacc_d_voorstel === 3 ? "Voorstel, want er zijn persoonsgegevens." : "Voorstel, want er zijn geen persoonsgegevens.";
+  if (as === "k") return res.dacc_k_voorstel_reden ? "K" + res.dacc_k_voorstel + ", want " + DACC_REDEN[res.dacc_k_voorstel_reden] + "." : "K2: geen antwoord in de behoeftestelling wijst op meer.";
+  if (!res.dacc_d_voorstel) return "nog geen: beantwoord de vraag over persoonsgegevens.";
+  if (res.dacc_d_voorstel_reden === "zeer_gevoelig") return "D4, want " + DACC_REDEN.zeer_gevoelig + ".";
+  return res.dacc_d_voorstel === 3 ? "D3, want er zijn persoonsgegevens." : "D2, want er zijn geen persoonsgegevens.";
 }
 
-// De inkoper kiest K en D op de eigen DACC-matrix; zonder keuze geldt het voorstel uit stap 0.
-function daccKeuze(as) {
-  const lijst = as === "k" ? c.seal_routes.kritikaliteit : c.seal_routes.data;
-  const gekozen = (s.dacc || {})[as] || "";
-  const voorstel = res["dacc_" + as + "_voorstel"];
-  const zetAs = (w) => zet({ dacc: { ...(s.dacc || {}), [as]: w } });
-  return h("div", { style: "display:flex;flex-direction:column;gap:6px" },
-    h("strong", { id: "dacc-" + as }, as === "k" ? "Kritikaliteit" : "Dataclassificatie"),
-    h("div", { class: "pillen", role: "radiogroup", "aria-labelledby": "dacc-" + as },
-      pil(gekozen, "", "Voorstel" + (voorstel ? ": " + as.toUpperCase() + voorstel : ""), () => zetAs("")),
-      Object.entries(lijst).map(([w, x]) => h("button", { type: "button", class: "pil", role: "radio", "aria-checked": String(gekozen === w),
-        title: x.omschrijving, onclick: () => zetAs(w) }, w.toUpperCase() + " " + x.naam))),
-    h("span", { class: "hulp" }, gekozen ? lijst[gekozen].omschrijving : daccReden(as)));
-}
-
-// De eigen DACC-matrix, met het vakje van de matrix en dat van de toets gemarkeerd.
+// De eigen DACC-matrix: klik op een vakje om K en D te kiezen. Zonder keuze geldt het voorstel uit stap 0.
 function matrixTabel() {
   const m = c.seal_routes.matrix;
+  const gekozen = !!(s.dacc?.k || s.dacc?.d);
   const vak = (k, d) => {
     const n = Math.max(m[k][d], c.seal_routes.ondergrens);
-    const dacc = res.dacc_k === k && res.dacc_d === d, toets = res.toets_k === k && res.toets_d === d;
-    return h("td", { style: dacc ? "background:var(--link);color:#fff;font-weight:700" : toets ? "outline:2px solid var(--link);outline-offset:-2px" : null },
-      "SEAL-" + n, toets ? h("span", { class: "meta", style: dacc ? "color:#fff" : null }, "toets") : null);
+    const hier = res.dacc_k === k && res.dacc_d === d;
+    return h("td", { class: "vak" }, h("button", { type: "button", class: "vak", "aria-pressed": String(hier),
+      "aria-label": "K" + k + " en D" + d + ": SEAL-" + n, onclick: () => zet({ dacc: { k: "k" + k, d: "d" + d } }) },
+      "SEAL-" + n, hier ? h("span", { class: "meta" }, gekozen ? "gekozen" : "voorstel") : null));
   };
-  return h("div", { class: "raster" }, h("table", {},
+  return h("div", { class: "raster" }, h("table", { class: "matrix" },
     h("caption", { class: "visueel-verborgen" }, "DACC-matrix (eigen versie): SEAL-niveau per kritikaliteit en dataclassificatie"),
-    h("thead", {}, h("tr", {}, h("th", {}, ""), [1, 2, 3, 4].map((d) => h("th", { scope: "col" }, "D" + d, h("span", { class: "meta" }, c.seal_routes.data["d" + d].naam))))),
+    h("thead", {}, h("tr", {}, h("th", {}, ""), [1, 2, 3, 4].map((d) => h("th", { scope: "col", title: c.seal_routes.data["d" + d].omschrijving }, "D" + d, h("span", { class: "meta" }, c.seal_routes.data["d" + d].naam))))),
     h("tbody", {}, [1, 2, 3, 4].map((k) => h("tr", {},
-      h("th", { scope: "row" }, "K" + k, h("span", { class: "meta" }, c.seal_routes.kritikaliteit["k" + k].naam)),
+      h("th", { scope: "row", title: c.seal_routes.kritikaliteit["k" + k].omschrijving }, "K" + k, h("span", { class: "meta" }, c.seal_routes.kritikaliteit["k" + k].naam)),
       [1, 2, 3, 4].map((d) => vak(k, d)))))));
 }
 
-function routeRegel(id, n, k, d) {
-  const r = route(c, id);
-  return h("div", { class: "item", style: "padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap" },
-    h("span", { class: "badge " + (r.rol === "leidend" ? "eis" : "niet") }, r.rol),
-    h("strong", { style: "flex:1 1 200px" }, r.naam),
-    h("span", {}, n ? niveauNaam(c, n) : "nog niet te bepalen"),
-    h("span", { class: "hulp", style: "flex-basis:100%" }, assen(c, k, d)));
+// 1b: de eigen DACC-matrix als controle op ATLAS.
+function daccBlok() {
+  const titel = "1b DACC (eigen versie, controle)";
+  if (!res) return blok("blok-1b", titel, h("span", { class: "laden" }, "Rekenen…"));
+  const gekozen = !!(s.dacc?.k || s.dacc?.d);
+  return blok("blok-1b", titel,
+    h("p", { class: "hulp" }, "Twee assen: kritikaliteit (K1-K4) maal dataclassificatie (D1-D4). Eigen benadering van de DACC-matrix, als controle op ATLAS. ",
+      "De echte DACC-tool staat op Alkemio en zit niet in deze tool."),
+    matrixTabel(),
+    h("span", { class: "hulp" }, "Voorstel uit stap 0: kritikaliteit " + daccReden("k") + " Data " + daccReden("d")),
+    gekozen && h("button", { type: "button", class: "linkknop", style: "align-self:flex-start", onclick: () => zet({ dacc: {} }) }, "Terug naar het voorstel"),
+    h("span", { class: "hulp" }, "Eigen matrix van het team, nog niet getoetst. Komt de matrix lager uit dan SEAL-" +
+      c.seal_routes.ondergrens + ", dan geldt SEAL-" + c.seal_routes.ondergrens + " (de ondergrens uit de procesflow)."));
 }
 
-// 1b: beide routes naast elkaar, de keuze op de matrix, en wat het verschil betekent.
-function daccBlok() {
-  if (!res) return blok("blok-1b", "1b DACC-matrix (controle)", h("span", { class: "laden" }, "Rekenen…"));
-  return blok("blok-1b", "1b DACC-matrix (controle)",
-    routeRegel("toets", res.seal_route_toets, res.toets_k, res.toets_d),
-    !res.seal_route_toets && h("span", { class: "hulp" }, "De toets weet nog niet genoeg. ",
-      h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.SEAL, anker: "blok-1a" }) }, "Vul de classificatie aan")),
-    routeRegel("dacc", res.seal_route_dacc, res.dacc_k, res.dacc_d),
-    daccKeuze("k"), daccKeuze("d"), matrixTabel(),
-    h("span", { class: "hulp" }, "Eigen matrix van het team, nog niet getoetst. Komt de matrix lager uit dan SEAL-" +
-      c.seal_routes.ondergrens + ", dan geldt SEAL-" + c.seal_routes.ondergrens + " (de ondergrens uit de procesflow)."),
-    h("div", { class: res.seal_routes_verschil === "gelijk" ? "info" : "let-op", "aria-live": "polite" },
-      h("span", {}, c.seal_routes.verschil[res.seal_routes_verschil])));
+// ATLAS en DACC naast elkaar: wat elke route voorstelt.
+function duo() {
+  if (!res) return null;
+  const vak = (id, n, regel) => h("div", { class: "duo-vak" + (route(c, id).rol === "leidend" ? " leidend" : "") },
+    h("span", { class: "meta" }, route(c, id).naam + " · " + route(c, id).rol),
+    h("strong", {}, n ? "SEAL-" + n + " " + c.niveaus[n] : "Nog niet te bepalen"), h("span", { class: "hulp" }, regel));
+  return h("div", { class: "duo" },
+    vak("atlas", res.seal_route_atlas, res.atlas_profiel ? "Profiel " + res.atlas_profiel + ". " + res.atlas_profiel_reden : res.atlas_profiel_reden),
+    vak("dacc", res.seal_route_dacc, assen(c, res.dacc_k, res.dacc_d)));
 }
 
 // 1c: het niveau vastleggen, met motivering waar nodig.
@@ -417,6 +408,9 @@ function vastleggenBlok() {
   const opties = [1, 2, 3, 4, 0];
   const voorstel = res?.seal_voorstel || 0;
   return blok("blok-1c", "1c Vastleggen door de inkoper",
+    duo(),
+    res && h("div", { class: res.seal_routes_verschil === "gelijk" ? "info" : "let-op", "aria-live": "polite" },
+      h("span", {}, c.seal_routes.verschil[res.seal_routes_verschil])),
     h("p", { class: "hulp" }, "Hoe hoger het niveau, hoe minder invloed van buiten de EU er mag zijn. ",
       h("button", { type: "button", class: "linkknop", "aria-expanded": String(s.hulp), onclick: () => zet({ hulp: !s.hulp }, false) }, "Wat betekenen de niveaus?")),
     s.hulp && h("div", { class: "uitleg" },
@@ -425,10 +419,12 @@ function vastleggenBlok() {
     h("div", { class: "niveaus", role: "radiogroup", "aria-label": "SEAL-niveau vastleggen" }, opties.map((n) =>
       h("button", { type: "button", class: "niveau", role: "radio", "aria-checked": String(s.seal === n), onclick: () => zet({ seal: n }) },
         h("strong", {}, n ? c.niveaus[n] : "Nog niet"), h("span", {}, n ? "SEAL-" + n + (n === voorstel ? " · voorstel" : "") : "vraag na")))),
+    s.seal && res?.seal_route_atlas && s.seal !== res.seal_route_atlas
+      ? h("div", { class: "let-op" }, h("span", {}, h("strong", {}, "Afwijking van ATLAS (SEAL-" + res.seal_route_atlas + "). "), "Motiveer je keuze hieronder.")) : null,
     res?.seal_motivering_nodig && h("label", { class: "besluit-veld" },
-      h("span", {}, h("strong", {}, "Motivering. "), s.seal && voorstel && s.seal !== voorstel
+      h("span", {}, h("strong", {}, "Motivering "), "(verplicht als het niveau afwijkt van ATLAS of de matrix). ", s.seal && voorstel && s.seal !== voorstel
         ? "Je legt een ander niveau vast dan het voorstel (" + niveauNaam(c, voorstel) + "). Waarom?"
-        : "De routes komen verschillend uit. Waarom kies je dit niveau?"),
+        : "ATLAS en de matrix komen verschillend uit. Waarom kies je dit niveau?"),
       h("textarea", { rows: 3, onchange: (e) => zet({ sealMotivering: e.target.value }, false) }, s.sealMotivering || "")),
     s.seal === 0 && h("div", { class: "let-op" },
       h("span", {}, voorstel
@@ -436,10 +432,10 @@ function vastleggenBlok() {
         : ["Geen van de routes kan al iets voorstellen. Je kunt alvast verder: de tool rekent dan met ",
            h("strong", {}, c.niveaus[c.parameters.seal_bij_onbekend]), " en zet dit als aanname in de export."]),
       h("a", { class: "knop wit klein", href: mailto("Welk SEAL-niveau heeft dit systeem?",
-        "Hoi,\n\nVoor een aanbesteding wil ik weten welk SEAL-niveau (EU Cloud Sovereignty Framework) bij dit systeem hoort. Kun jij dat bepalen, eventueel met de classificatietoets?\n\nDank je!") }, "Stuur door")));
+        "Hoi,\n\nVoor een aanbesteding wil ik weten welk SEAL-niveau (EU Cloud Sovereignty Framework) bij dit systeem hoort. Kun jij dat bepalen, met de stelknoppen van ATLAS?\n\nDank je!") }, "Stuur door")));
 }
 
-// 1d: het minimum per SOV, standaard uit de classificatie, per doel aan te passen met motivering.
+// 1d: het minimum per SOV, standaard uit het niveau en ATLAS, per doel aan te passen met motivering.
 function sovMinimumBlok() {
   const titel = "1d Minimum per SOV";
   if (!res) return blok("blok-1d", titel, h("span", { class: "laden" }, "Rekenen…"));
@@ -452,7 +448,7 @@ function sovMinimumBlok() {
   };
   const kies = (k, w) => zet({ sovMin: { ...min, [k]: w === "" ? null : Number(w) } });
   return blok("blok-1d", titel,
-    h("p", { class: "hulp" }, "Per soevereiniteitsdoel geldt een minimum. De standaard volgt uit het niveau en de classificatie; wijk je af, motiveer dat dan. ",
+    h("p", { class: "hulp" }, "Per soevereiniteitsdoel geldt een minimum. De standaard volgt uit het niveau en ATLAS; wijk je af, motiveer dat dan. ",
       "Het minimum bepaalt welke eisen in je bestek komen en is de knock-out per SOV. SEAL-0 betekent: geen minimum en geen knock-out."),
     h("div", { class: "raster" }, h("table", {},
       h("caption", { class: "visueel-verborgen" }, "Minimum-SEAL per soevereiniteitsdoel"),
@@ -475,7 +471,7 @@ function sovMinimumBlok() {
 function seal() {
   return h("section", { class: "kaart" },
     kop(S.SEAL, "Hoe soeverein moet dit systeem zijn?"),
-    classificatieBlok(), daccBlok(), vastleggenBlok(), sovMinimumBlok());
+    h("div", { class: "tweekolom" }, atlasBlok(), daccBlok()), vastleggenBlok(), sovMinimumBlok());
 }
 
 // --- Stap 2: kaders en conflicten ------------------------------------------
@@ -505,7 +501,7 @@ function eisKaart({ eis, reden }, status) {
       open && status === "opgenomen" && details(eis).map(([k, v]) => h("span", { class: "meta" }, h("strong", {}, k + ": "), v)),
       open && w && h("span", { class: "waarschuwing" }, w),
       status === "open" && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
-        onclick: () => ga(naarVraag(reden)) }, afgeleid(c, reden) ? "Naar de classificatie" : "Beantwoord nu")));
+        onclick: () => ga(naarVraag(reden)) }, afgeleid(c, reden) ? "Naar ATLAS" : "Beantwoord nu")));
 }
 
 // 2a: welke wetten gelden.
@@ -819,7 +815,7 @@ function exportScherm() {
         ? h("button", { type: "button", class: "knop", onclick: () => download("eisen-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g, { alleenEisen: true })) }, "Download eisen (.md)")
         : h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download eisenpakket (.md)"),
       !alleenEisen && h("button", { type: "button", class: "knop wit", onclick: () => download("beslisspoor-" + caseKey + ".json",
-        JSON.stringify(beslisspoor(c, s, res, g, toetsStaat()), null, 2), "application/json") }, "Download beslisspoor (.json)"),
+        JSON.stringify(beslisspoor(c, s, res, g), null, 2), "application/json") }, "Download beslisspoor (.json)"),
       h("button", { type: "button", class: "knop wit", onclick: () => window.print() }, "Afdrukken of opslaan als PDF"),
       g.open.length > 0 && h("a", { href: mailto("Open vragen voor de aanbesteding", openTekst) }, "Stuur open vragen door")));
 }

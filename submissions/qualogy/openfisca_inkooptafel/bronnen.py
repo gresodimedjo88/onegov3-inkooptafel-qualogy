@@ -43,6 +43,12 @@ def vragen() -> list[dict]:
 
 
 @cache
+def atlas() -> dict:
+    """ATLAS (SVB v0.7): de stelknoppen en de profielen van stap 1a."""
+    return _load(SUBMISSION / "atlas.yaml")
+
+
+@cache
 def behoefte() -> dict:
     """De vragen van stap 0 zoals de wizard ze stelt, en welke feiten ze zetten."""
     return _load(SUBMISSION / "behoefte.yaml")

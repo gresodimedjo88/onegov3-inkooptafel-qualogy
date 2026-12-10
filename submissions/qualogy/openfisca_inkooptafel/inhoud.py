@@ -1,4 +1,4 @@
-"""Teksten voor de interface (content.json): vragen, eisen, cases, toets en uitleg.
+"""Teksten voor de interface (content.json): vragen, eisen, cases, ATLAS en uitleg.
 
 Geen beslislogica: alles wat de wizard laat zien als uitkomst, komt uit de OpenFisca-API.
 Dit bestand verzamelt alleen de leesbare teksten en de namen die de API verwacht.
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import yaml
 
-from . import afgeleid, behoefte, bronnen, conflicten, feiten, soevereiniteit, toets, wetten
+from . import afgeleid, behoefte, bronnen, conflicten, feiten, soevereiniteit, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -102,72 +102,15 @@ def _bron(b: str) -> dict:
 CASE_BEHOEFTE = yaml.safe_load((bronnen.SUBMISSION / "case_behoefte.yaml").read_text("utf-8")) or {}
 
 
-def _case(key: str, doc: dict, labels: dict, hoog_vanaf: int) -> dict:
+def _case(key: str, doc: dict, labels: dict) -> dict:
     prof = doc.get("profile") or {}
-
-    def hl(score):
-        return "niet_ingevuld" if score is None else ("hoog" if score >= hoog_vanaf else "laag")
-
-    pk = prof.get("proceskritikaliteit")
-    v = prof.get("V")
     return {
         "key": key, "label": labels.get(key, doc["name"]), "name": doc["name"],
         "seal": int(doc["seal"].split("-")[1]),
         "scope": {k: _waarde(k, w) for k, w in doc["scope"].items()},
         "behoefte": {k: v for k, v in CASE_BEHOEFTE.get(key, {}).items() if k != "verschillen"},
         "profiel": prof,
-        "kort": {"pk": pk if pk in ("kritiek", "kern", "ondersteunend") else "niet_ingevuld",
-                 "b": hl(prof.get("B")), "i": hl(prof.get("I")),
-                 "v": v if v in ("openbaar", "vertrouwelijk", "geheim") else "niet_ingevuld"},
     }
-
-
-def _toets() -> dict:
-    t = bronnen.toets()
-    biv = t["biv"]
-    return {
-        "schaal": {s["score"]: s["label"] for s in biv["scale"]},
-        "beschikbaarheid": {"vraag": biv["beschikbaarheid"]["question"], "noot": biv["beschikbaarheid"]["note"],
-                            "bio2": biv["beschikbaarheid"]["bio2_advice"],
-                            "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"],
-                                        "keuzes": [{"label": k, "naam": toets.B_KEUZES[q["id"]][k], "score": s}
-                                                   for k, s in q["choices"].items()]}
-                                       for q in biv["beschikbaarheid"]["questions"]]},
-        "integriteit": {"vraag": biv["integriteit"]["question"], "noot": biv["integriteit"]["note"],
-                        "bio2": biv["integriteit"]["bio2_advice"],
-                        "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"]}
-                                   for q in biv["integriteit"]["questions"]]},
-        "vertrouwelijkheid": {"niveaus": biv["vertrouwelijkheid"]["levels"],
-                              "regels": biv["vertrouwelijkheid"]["decision_rules"],
-                              "vragen": [{"id": q["id"], "topic": q["topic"], "text": q["text"]}
-                                         for q in biv["vertrouwelijkheid"]["questions"]]},
-        "proceskritikaliteit": {
-            "waarden": t["proceskritikaliteit"]["values"],
-            "gevolg_72u": [{"label": k, "naam": bronnen.naam(k)} for k in t["proceskritikaliteit"]["inputs"]["gevolg_72u"]],
-            "noodoplossing": [{"label": k, "naam": bronnen.naam(k)}
-                              for k in t["proceskritikaliteit"]["inputs"]["noodoplossing"]],
-        },
-        "vervolg": t.get("follow_up", []),
-    }
-
-
-def _voorbeeld() -> dict:
-    """De voorbeeldtoets (tooling/examples) als API-invoer."""
-    a = yaml.safe_load((bronnen.REPO / "tooling" / "examples" / "assessment-example.yaml").read_text("utf-8"))
-    a = a["assessment"]
-    uit = {}
-    pk = a.get("proceskritikaliteit", {})
-    if "formeel_kritiek" in pk:
-        uit["formeel_kritiek"] = "ja" if pk["formeel_kritiek"] else "nee"
-    for k in ("gevolg_72u", "noodoplossing"):
-        if k in pk:
-            uit[k] = bronnen.naam(pk[k])
-    if "oordeel" in pk:
-        uit["oordeel_proceseigenaar"] = pk["oordeel"]
-    uit |= {q: toets.B_KEUZES[q][c] for q, c in a.get("beschikbaarheid", {}).items()}
-    uit |= dict(a.get("integriteit", {}))
-    uit |= {q: bronnen.naam(x) for q, x in a.get("vertrouwelijkheid", {}).items()}
-    return {"object": a["object"], "leveranciersafhankelijk": bool(a.get("leveranciersafhankelijk")), "invoer": uit}
 
 
 def bouw(tbs) -> dict:
@@ -198,7 +141,7 @@ def bouw(tbs) -> dict:
                     "vraag": next(v["key"] for v in behoefte.VRAGEN if q["key"] in behoefte.feiten_van(v)),
                     "options": [{**o, "naam": _waarde(q["key"], o["value"])} for o in q["options"]]}
                    for q in bronnen.vragen()],
-        # Feiten die niet gevraagd worden maar uit de toets volgen (afgeleid.py).
+        # Feiten die niet gevraagd worden maar uit ATLAS volgen (afgeleid.py).
         "afgeleid": [{"key": k, "short": kort, "label": label, "toets": score}
                      for k, (score, kort, label) in afgeleid.AFGELEID.items()],
         "controles": [{**c, **_bron(c["source"])} for c in bronnen.controles()],
@@ -206,11 +149,10 @@ def bouw(tbs) -> dict:
         "eisen": [_eis(e) for e in bronnen.eisen()],
         "waarschuwingen": bronnen.waarschuwingen(),
         "regels": regels,
-        "cases": [_case(k, cases[k], labels, int(p.toets.hoog_vanaf)) for k in order],
-        "toets": _toets(),
-        "voorbeeld_toets": _voorbeeld(),
-        "parameters": {"seal_bij_onbekend": int(p.aannames.seal_bij_onbekend), "hoog_vanaf": int(p.toets.hoog_vanaf),
-                       "kort_hoog": int(p.toets.kort.hoog), "kort_laag": int(p.toets.kort.laag)},
+        "cases": [_case(k, cases[k], labels) for k in order],
+        # Stap 1a: ATLAS (SVB v0.7), de leidende route.
+        "atlas": {**bronnen.atlas(), "profiel_seal": {x: int(getattr(p.atlas.profiel_seal, x.lower())) for x in "ABC"}},
+        "parameters": {"seal_bij_onbekend": int(p.aannames.seal_bij_onbekend), "hoog_vanaf": int(p.toets.hoog_vanaf)},
         "bronnen": {k: {"name": v["name"], "category": v.get("category"), "url": v.get("url")}
                     for k, v in bronnen.bronnen().items()},
         "reform": {"naam": reform["naam"],

@@ -1,4 +1,4 @@
-"""Stap 1: twee routes naar een SEAL-voorstel, vastleggen door de inkoper, en een minimum per SOV."""
+"""Stap 1: twee routes (ATLAS leidend, DACC controle) naar een SEAL-voorstel, vastleggen door de inkoper, en een minimum per SOV."""
 
 from __future__ import annotations
 
@@ -31,9 +31,14 @@ def test_matrix_gelijk_aan_de_procesflow_en_nooit_lager_per_stap():
         assert kolom == sorted(kolom), d
 
 
-def test_routes_in_dezelfde_volgorde_als_het_bestand_en_de_toets_is_leidend():
+# ATLAS: kroonjuweel = profiel C = SEAL-4; alle knoppen op 1 = profiel A = SEAL-2.
+ATLAS_C = {"atlas_kroonjuweel": "ja"}
+ATLAS_A = {f"atlas_sk{i}_keuze": 1 for i in range(1, 7)}
+
+
+def test_routes_in_dezelfde_volgorde_als_het_bestand_en_atlas_is_leidend():
     assert [r["id"] for r in bronnen.seal_routes()["routes"]] == seal_routes.ROUTES
-    assert seal_routes.ROUTES[0] == "toets"
+    assert seal_routes.ROUTES[0] == "atlas"
 
 
 def test_dacc_route_volgt_het_vakje_met_de_ondergrens():
@@ -58,44 +63,29 @@ def test_voorstel_uit_stap_0_en_de_keuze_van_de_inkoper_gaat_voor():
     assert uit(s, "seal_route_dacc") == [2, 3, 4, 0, 2]
 
 
-def test_toets_route_op_de_assen():
-    s = sim(
-        kritiek_geheim={"proceskritikaliteit": "kritiek", "vertrouwelijkheid": "geheim"},
-        kern_b_hoog={"proceskritikaliteit": "kern", "beschikbaarheid": 4, "vertrouwelijkheid": "vertrouwelijk"},
-        kern_b_laag={"proceskritikaliteit": "kern", "beschikbaarheid": 2, "vertrouwelijkheid": "openbaar"},
-        v_onbekend={"proceskritikaliteit": "ondersteunend"},
-    )
-    assert uit(s, "toets_k") == [4, 3, 2, 1]
-    assert uit(s, "toets_d") == [4, 3, 1, 0]
-    assert uit(s, "seal_route_toets") == [4, 3, 2, 0]
-
-
 def test_vastleggen_voorstel_en_aanname():
     """Vastgelegd gaat voor; anders het voorstel van de leidende route; anders de aanname uit de parameters."""
-    toets = {"proceskritikaliteit": "kritiek", "vertrouwelijkheid": "geheim"}
     s = sim(
-        vast={**toets, "seal_niveau": 3},
-        voorstel_toets={**toets},
+        vast={**ATLAS_C, "seal_niveau": 3},
+        voorstel_atlas={**ATLAS_C},
         voorstel_dacc={"persoonsgegevens": "ja"},
         niets={},
     )
     aanname = int(TBS.parameters(P).aannames.seal_bij_onbekend)
     assert uit(s, "seal_herkomst") == ["vastgelegd", "voorstel", "voorstel", "aanname"]
-    assert uit(s, "seal_voorstel_route") == ["toets", "toets", "dacc", ""]
+    assert uit(s, "seal_voorstel_route") == ["atlas", "atlas", "dacc", ""]
     assert uit(s, "seal_gebruikt") == [3, 4, 2, aanname]
     assert uit(s, "seal_is_aanname") == [False, False, False, True]
 
 
 def test_verschil_tussen_de_routes_vraagt_om_motivering():
-    toets = {"proceskritikaliteit": "kritiek", "vertrouwelijkheid": "geheim"}  # toets: SEAL-4
     s = sim(
-        gelijk={**toets, "dacc_kritikaliteit": "k4", "dacc_data": "d4", "seal_niveau": 4},
-        toets_hoger={**toets, "dacc_kritikaliteit": "k2", "dacc_data": "d3", "seal_niveau": 4},
-        dacc_hoger={"proceskritikaliteit": "ondersteunend", "vertrouwelijkheid": "openbaar",
-                    "dacc_kritikaliteit": "k4", "dacc_data": "d4"},
-        afwijkend_vastgelegd={**toets, "dacc_kritikaliteit": "k4", "dacc_data": "d4", "seal_niveau": 3},
+        gelijk={**ATLAS_C, "dacc_kritikaliteit": "k4", "dacc_data": "d4", "seal_niveau": 4},
+        atlas_hoger={**ATLAS_C, "dacc_kritikaliteit": "k2", "dacc_data": "d3", "seal_niveau": 4},
+        dacc_hoger={**ATLAS_A, "dacc_kritikaliteit": "k4", "dacc_data": "d4"},
+        afwijkend_vastgelegd={**ATLAS_C, "dacc_kritikaliteit": "k4", "dacc_data": "d4", "seal_niveau": 3},
     )
-    assert uit(s, "seal_routes_verschil") == ["gelijk", "toets_hoger", "dacc_hoger", "gelijk"]
+    assert uit(s, "seal_routes_verschil") == ["gelijk", "atlas_hoger", "dacc_hoger", "gelijk"]
     assert uit(s, "seal_motivering_nodig") == [False, True, True, True]
 
 
@@ -112,6 +102,5 @@ def test_minimum_per_sov_gaat_voor_de_standaard_en_verandert_de_eisen():
 def test_dacc_vragen_doen_ertoe_zolang_er_niets_is_vastgelegd():
     """Kritiek proces telt hier alleen voor het voorstel: de leverancier beheert niets, dus de uitwijkeis speelt niet."""
     geen = {"leverancier_beheert_dienst": "nee"}
-    s = sim(niets=geen, vast={**geen, "seal_niveau": 3},
-            toets={**geen, "proceskritikaliteit": "kritiek", "vertrouwelijkheid": "geheim"})
-    assert uit(s, "vraag_kritiek_proces_relevant") == [True, False, False]
+    s = sim(niets=geen, vast={**geen, "seal_niveau": 3})
+    assert uit(s, "vraag_kritiek_proces_relevant") == [True, False]

@@ -1,0 +1,99 @@
+# Stap 1a: ATLAS (Assessment Tool voor Leveranciers, Autonomie en Soevereiniteit), SVB v0.7, de leidende route
+# naar een SEAL-voorstel. Vervangt de classificatietoets. Teksten van de stelknoppen overgenomen uit de procesflow
+# (mockup inkooptafel-tool.html, versie 0.2); de inkoper zet de knoppen, stap 0 doet per knop een voorstel.
+#
+# Het profiel (openfisca_inkooptafel/atlas.py):
+#   kroonjuweel of vertrouwensvoorziening = profiel C;
+#   anders, als alle zes knoppen een stand hebben: hoogste stand 4 = C, 3 = B,
+#   kritikaliteit (sk4) op 2 of hoger = B, anders A.
+# Profiel naar SEAL staat als parameter (parameters/atlas/profiel_seal/), nooit lager dan de ondergrens.
+#
+# Afgeleid voor de regels per SOV en de eisen (aanname van het team, nog laten toetsen):
+#   beschikbaarheid (B) uit sk2 en integriteit (I) uit sk1: stand 1-4 = score 2-5, dus hoog (4) bij stand 3 of 4;
+#   vertrouwelijkheid (V) uit sk1: 3 of 4 = geheim, 2 = vertrouwelijk, 1 = openbaar zonder persoonsgegevens, anders vertrouwelijk;
+#   proceskritikaliteit uit sk4 en de kroonjuweelvraag: kroonjuweel of 4 = kritiek, 3 = kern, 1 of 2 = ondersteunend.
+
+naam: ATLAS (SVB v0.7)
+bron: atlas-svb
+
+kroonjuweel:
+  titel: Kroonjuweel of vertrouwensvoorziening?
+  vraag: Identiteits- of sleutelbeheer, kritieke logging, herstelvoorziening of control plane. Bij ja direct profiel C.
+
+standen: ["Laag / basis", "Aandachtspunt", "Hoog", "Maximaal"]
+
+profielen:
+  A: Alle stelknoppen op 1 of 2 en kritikaliteit laag.
+  B: Een stelknop op stand 3, of kritikaliteit op stand 2 of hoger.
+  C: Een stelknop op stand 4, of een kroonjuweel of vertrouwensvoorziening.
+
+# Waar het voorstel per stelknop uit stap 0 vandaan komt (de formules staan in atlas.py).
+voorstel:
+  sk1: "bijzondere of geheime gegevens = 3; persoonsgegevens = 2; geen persoonsgegevens = 1"
+  sk2: "kritiek proces of kritieke entiteit = 4; burgerimpact ernstig = 3, merkbaar = 2, weinig = 1"
+  sk3: "burgerportaal en ernstig = 4; ernstig = 3; burgerportaal of merkbaar = 2; anders 1"
+  sk4: "kritiek proces of kritieke entiteit = 4; wettelijke taak = 3 bij ernstige burgerimpact, anders 2; geen wettelijke taak = 1"
+  sk5: "leverancier beheert: in de cloud = 3, anders 2; wij beheren = 1"
+  sk6: "in de cloud: met archief of persoonsgegevens = 3, anders 2; niet in de cloud = 1"
+
+knoppen:
+  - id: sk1
+    titel: "Gegevensgevoeligheid en toegangsrisico"
+    dimensie: "Datasoevereiniteit"
+    vraag: "Welke data worden verwerkt en welk risico ontstaat bij ongewenste toegang, gebruik, wijziging of openbaarmaking?"
+    hulp: "Welke persoonsgegevens, bijzondere persoonsgegevens, metadata, logging of beheerinformatie worden verwerkt? Wie kan bij de gegevens, inclusief leverancier, beheerder of onderaannemer? Is sprake van grootschalige verwerking of gegevenscombinatie? Zijn datalocatie, bewaartermijnen, export, vernietiging en sleutelbeheer geregeld?"
+    standen:
+      - "Beperkte of niet-gevoelige data. Geen bijzondere persoonsgegevens. Standaard AVG-borging voldoet."
+      - "Licht verhoogde gevoeligheid of combinaties van gewone persoonsgegevens. Vraagt aandacht bij vastlegging."
+      - "Bijzondere persoonsgegevens, BSN, gevoelige financiele of medische data, of grootschalige verwerking met hoge betrokkenenimpact."
+      - "Zeer hoge gegevensgevoeligheid of toegangsrisico met disproportionele impact bij compromis. Kroonjuweel-data."
+  - id: sk2
+    titel: "Maatschappelijke en continuiteitsimpact bij verstoring"
+    dimensie: "Operationele soevereiniteit"
+    vraag: "Wat is de impact op dienstverlening, continuiteit, ketens en samenleving bij uitval, verstoring of langdurige onbeschikbaarheid?"
+    hulp: "Welke dienstverlening, processen of ketens vallen stil bij uitval? Hoe snel ontstaat impact voor burgers of ketenpartners? Is er een handmatig alternatief of noodprocedure? Welke hersteldoelen zijn nodig en realistisch?"
+    standen:
+      - "Beperkte impact bij uitval. Handmatig alternatief beschikbaar of lage urgentie."
+      - "Merkbare maar beheersbare impact. Enige tijdsdruk bij herstel."
+      - "Significante verstoring van dienstverlening of ketens. Hersteldoelen zijn strak. Geen langdurige uitval acceptabel."
+      - "Uitval of compromis heeft disproportionele maatschappelijke impact. Kritieke continuiteit van primaire taakuitvoering staat op het spel."
+  - id: sk3
+    titel: "Directe burgerimpact en publieke uitlegbaarheid"
+    dimensie: "Operationele soevereiniteit"
+    vraag: "Raakt de voorziening burgers direct en moet de organisatie de keuze bestuurlijk, maatschappelijk of richting toezicht extra goed kunnen uitleggen?"
+    hulp: "Merkt de burger direct dat de voorziening niet of onjuist werkt? Raakt het rechten, plichten, betalingen, bezwaar of toegang tot dienstverlening? Is de keuze voor leverancier, cloud of datalocatie uitlegbaar? Zou een incident publieke aandacht trekken?"
+    standen:
+      - "Geen direct burgercontact. Interne of ondersteunende functie."
+      - "Indirecte burgerimpact of beperkte uitlegbaarheidsbehoefte."
+      - "Directe burgerimpact op rechten, betalingen of dienstverlening. Extra uitlegbaarheid richting toezicht of bestuur vereist."
+      - "Bepalend voor rechten, plichten of toegang van grote aantallen burgers. Bestuurlijke en publieke uitlegbaarheid is cruciaal."
+  - id: sk4
+    titel: "Kritikaliteit van de voorziening"
+    dimensie: "Technologische soevereiniteit"
+    vraag: "Hoe essentieel is de voorziening voor primaire taakuitvoering, bestuurlijke handelingsvrijheid, herstelvermogen, ketenregie of onderscheidend vermogen?"
+    hulp: "Is de voorziening essentieel voor primaire of wettelijke taken? Ondersteunt ze meerdere processen of kritieke voorzieningen? Is het een identiteits-, sleutel-, logging- of herstelvoorziening of een control plane? Wat verliest de organisatie aan regie als een derde dit volledig bepaalt?"
+    standen:
+      - "Geen wezenlijke rol in primaire taak of vertrouwensfuncties. Generiek ondersteunend."
+      - "Enige kritikaliteit maar vervangbaar of niet bepalend voor bestuurlijke handelingsvrijheid."
+      - "Wezenlijke rol in primaire taakuitvoering of ketenregie. Vervanging is complex of tijdrovend."
+      - "Kroonjuweel of vertrouwensvoorziening. Uitval of compromis heeft disproportionele ketengevolgen. Niet vervangbaar op korte termijn."
+  - id: sk5
+    titel: "Leveranciers- en platformafhankelijkheid"
+    dimensie: "Technologische soevereiniteit"
+    vraag: "Hoe afhankelijk wordt de organisatie van een leverancier, platform, beheerketen, control plane, tooling, ecosysteem of kennisbasis?"
+    hulp: "Ontstaat afhankelijkheid van een leverancier, platform, beheerketen of ecosysteem? Zijn alternatieven realistisch? Is de afhankelijkheid contractueel, technologisch, operationeel of kennisgedreven? Wat gebeurt er bij wijziging van eigendom, voorwaarden of prijs?"
+    standen:
+      - "Beperkte of goed beheersbare leveranciersafhankelijkheid. Alternatieven beschikbaar."
+      - "Enige afhankelijkheid maar beheersbaar via contractering en governance."
+      - "Substantiele afhankelijkheid van een leverancier of platform. Overstap complex."
+      - "Dominante afhankelijkheid van een leverancier of control plane. Geen realistisch alternatief op korte termijn."
+  - id: sk6
+    titel: "Exit-, uitwijk- en doorstartvermogen"
+    dimensie: "Technologische soevereiniteit"
+    vraag: "Kan de organisatie de voorziening wijzigen, herstellen, uitwijken, vervangen of gecontroleerd doorstarten zonder disproportionele herbouw of verstoring?"
+    hulp: "Zijn data, configuratie, logging, policies en documentatie exporteerbaar en bruikbaar? Is er een alternatief landingspad, tweede leverancier of fallback? Is exit alleen contractueel beschreven of ook technisch uitvoerbaar? Is het exitpad getest?"
+    standen:
+      - "Exit en herstel zijn eenvoudig realiseerbaar. Data exporteerbaar. Geen disproportionele afhankelijkheid."
+      - "Exit vraagt enige voorbereiding maar is realistisch. Contractueel geregeld."
+      - "Exit is complex en tijdrovend. Uitwijkscenario's vragen expliciete voorbereiding en borging."
+      - "Beperkte of niet-beheersbare exitmogelijkheid. Aantoonbaar alternatief landingspad is vereist."

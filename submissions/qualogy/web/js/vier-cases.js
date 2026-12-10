@@ -30,7 +30,7 @@ function soort(x) {
 function render() {
   const kop = h("div", { style: "display:flex;flex-direction:column;gap:8px" },
     h("h1", {}, "Vier cases, dezelfde regels"),
-    h("p", { class: "lead" }, "Elke cel is door OpenFisca berekend uit het SEAL-niveau, het toetsprofiel, het wettelijk kader en de antwoorden over de inkoop. Klik op een cel voor de reden."));
+    h("p", { class: "lead" }, "Elke cel is door OpenFisca berekend uit het SEAL-niveau, het profiel van de case, het wettelijk kader en de antwoorden over de inkoop. Klik op een cel voor de reden."));
   if (!res) { main.replaceChildren(kop, h("p", { class: "laden" }, "Rekenen…")); return; }
   const thead = h("thead", {}, h("tr", {}, h("th", {}, "Eis"), c.cases.map((x) =>
     h("th", {}, x.label, h("span", { class: "meta" }, "SEAL-" + x.seal + " · " + soort(x))))));
@@ -88,7 +88,7 @@ function render() {
     h("div", { class: "raster" }, h("table", {},
       h("thead", {}, h("tr", {}, h("th", {}, "Onderwerp"), h("th", {}, "In de aanbesteding"), h("th", {}, "Voorstel van de tool"))),
       h("tbody", {}, PRAKTIJK.map(([a, b, t]) => h("tr", {}, h("th", {}, a), h("td", {}, b), h("td", {}, t)))))),
-    h("p", { class: "hulp" }, "De jury vergelijkt de sets ook met de (niet-gedeelde) DACC-bibliotheek. SEAL-niveaus en toetsuitkomsten per case zijn aannames van het team."));
+    h("p", { class: "hulp" }, "De jury vergelijkt de sets ook met de (niet-gedeelde) DACC-bibliotheek. SEAL-niveaus en profielen per case zijn aannames van het team."));
   main.replaceChildren(kop, h("div", { class: "raster" }, h("table", {}, thead, h("tbody", {}, rijen, totaal))), detail,
     h("h2", {}, "Wettelijk kader per case"),
     h("p", {}, "OpenFisca toetst per wet of hij geldt. Een eis die uit een wet volgt, neemt die uitkomst over, op elk SEAL-niveau."), wettelijk,

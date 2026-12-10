@@ -2,24 +2,21 @@
 #
 # De routes leveren elk een voorstel; de inkoper legt het niveau vast (een voorstel is geen besluit).
 # De volgorde is de rangorde: de eerste route die een voorstel kan doen, is leidend. Een extra route
-# (bijvoorbeeld ATLAS) is een module in openfisca_inkooptafel/seal_routes.py plus een regel hier.
+# is een variabele seal_route_<id> in openfisca_inkooptafel plus een regel hier.
 #
 # De vakjes van de matrix en de ondergrens staan als parameters in
 # openfisca_inkooptafel/parameters/seal_routes/ (beleid als code: aanpassen zonder code).
 #
-# Concept: de omschrijvingen, de vakjes en de vertaling van de toets naar de assen zijn een voorstel van
-# het team en nog door niemand getoetst. De echte DACC-matrix staat alleen op Alkemio en komt niet in de repo.
+# Concept: de omschrijvingen en de vakjes van de matrix zijn een voorstel van het team en nog door niemand
+# getoetst. ATLAS (SVB v0.7) staat in atlas.yaml. De echte DACC-matrix staat alleen op Alkemio en komt niet in de repo.
 
 routes:
-  - id: toets
-    naam: Classificatietoets
+  - id: atlas
+    naam: ATLAS (SVB v0.7)
     rol: leidend
     uitleg: >-
-      De uitkomst van de classificatietoets (stap 1) op de twee assen: proceskritikaliteit en beschikbaarheid
-      geven de kritikaliteit, de vertrouwelijkheid geeft de dataclassificatie.
-    assen:
-      kritikaliteit: "kritiek = K4; kern = K3 als B hoog is, anders K2; ondersteunend = K1"
-      data: "openbaar = D1; vertrouwelijk = D3; geheim = D4"
+      Zes stelknoppen en de kroonjuweelvraag geven een profiel A, B of C. Profiel A = SEAL-2, B = SEAL-3,
+      C = SEAL-4. Antwoorden uit stap 0 geven per stelknop een voorstel.
   - id: dacc
     naam: DACC-matrix (eigen versie)
     rol: controle
@@ -45,13 +42,13 @@ data:
 # Wat de tool zegt als de routes verschillen (seal_routes_verschil).
 verschil:
   gelijk: Beide routes komen op hetzelfde niveau.
-  toets_hoger: >-
-    De toets komt hoger uit. De zwaarte zit in de proceskritikaliteit, de beschikbaarheid of de vertrouwelijkheid
-    uit de toets. Kijk of de kritikaliteit en de dataclassificatie in de matrix kloppen; de toets is leidend.
+  atlas_hoger: >-
+    ATLAS komt hoger uit. De zwaarte zit in een stelknop die de matrix niet ziet, zoals leveranciersafhankelijkheid
+    of exit. Kijk of de kritikaliteit en de dataclassificatie in de matrix kloppen; ATLAS is leidend.
   dacc_hoger: >-
-    De matrix komt hoger uit. De antwoorden over de inkoop wegen zwaarder dan de toets aangeeft. Bekijk de
-    proceskritikaliteit en de vertrouwelijkheid in de toets opnieuw, en motiveer je keuze.
-  onvolledig: Nog niet beide routes zijn te bepalen; vul de toets in of kies de kritikaliteit en de data.
+    De matrix komt hoger uit dan ATLAS. Bekijk de stelknoppen voor gegevensgevoeligheid en kritikaliteit
+    opnieuw, en motiveer je keuze.
+  onvolledig: Nog niet beide routes zijn te bepalen; zet alle stelknoppen of kies de kritikaliteit en de data.
 
 # Per SOV (EU Cloud Sovereignty Framework v1.2.1): waarop wordt beoordeeld. De weging in de score staat als
 # parameter in openfisca_inkooptafel/parameters/sov_score/weging/. Nederlandse vertaling door het team, nog laten toetsen.

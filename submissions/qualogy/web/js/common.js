@@ -2,7 +2,6 @@
 // Hier staan geen regels: elke uitkomst komt van /api/calculate of /api/trace.
 
 const WIZARD_KEY = "inkooptafel.wizard.v3"; // v3: stap 0 met de vragen van de procesflow (behoefte.yaml)
-const TOETS_KEY = "inkooptafel.toets.v1";
 let inhoudCache = null;
 
 export async function inhoud() {
@@ -60,13 +59,13 @@ export function laad(key, standaard) {
   try { return JSON.parse(localStorage.getItem(key)) ?? standaard; } catch { return standaard; }
 }
 export function bewaar(key, waarde) { localStorage.setItem(key, JSON.stringify(waarde)); }
-export const KEYS = { WIZARD_KEY, TOETS_KEY };
+export const KEYS = { WIZARD_KEY };
 
 // Een nieuwe wizardstaat, gevuld met een case.
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
-           caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...(c.behoefte?.antwoorden || {}) },
-           toelichting: { ...(c.behoefte?.toelichting || {}) }, volledig: false,
+           caseKey: c.key, seal: c.seal, atlas: {}, scope: { ...(c.behoefte?.antwoorden || {}) },
+           toelichting: { ...(c.behoefte?.toelichting || {}) },
            dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {},
            functioneel: { ...(c.behoefte?.functioneel || {}) }, filter: {} };
 }
@@ -106,18 +105,16 @@ export async function wizardStaat() {
   return laad(WIZARD_KEY, null) ?? caseStaat(c.cases[0]);
 }
 
-// De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
-export function wizardInvoer(c, s, toets) {
+// De invoer voor OpenFisca uit de wizardstaat. ATLAS: een stand die de inkoper niet zet (0), neemt het voorstel.
+export function wizardInvoer(c, s) {
   const inv = { seal_niveau: s.seal, ...behoefteInvoer(c, s.scope), dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
   for (const [k, n] of Object.entries(s.sovMin || {})) if (n !== null && n !== undefined) inv["seal_min_sov_" + k] = n;
   for (const [k, n] of Object.entries(s.inschrijving || {})) if (n !== null && n !== undefined) inv["inschrijving_sov_" + k] = n;
-  if (s.volledig && toets) Object.assign(inv, toets.invoer);
-  else Object.assign(inv, { oordeel_proceseigenaar: s.kort.pk, beschikbaarheid_kort: s.kort.b,
-                            integriteit_kort: s.kort.i, vertrouwelijkheid_kort: s.kort.v });
+  const a = s.atlas || {};
+  inv.atlas_kroonjuweel = a.kj || "onbekend";
+  for (const k of c.atlas.knoppen) inv["atlas_" + k.id + "_keuze"] = a[k.id] || 0;
   return inv;
 }
-
-export function toetsStaat() { return laad(TOETS_KEY, null); }
 
 // Alle uitkomsten die de pagina's tonen.
 export function uitvoerVariabelen(c) {
@@ -126,7 +123,8 @@ export function uitvoerVariabelen(c) {
           "vertrouwelijkheid_bepaald_door", "leveranciersafhankelijk",
           ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).flatMap((k) => ["seal_sov_" + k, "seal_sov_" + k + "_standaard"]),
           "dacc_k", "dacc_d", "dacc_k_voorstel", "dacc_d_voorstel", "dacc_k_voorstel_reden", "dacc_d_voorstel_reden",
-          "toets_k", "toets_d", "seal_route_toets", "seal_route_dacc", "seal_voorstel", "seal_voorstel_route",
+          ...c.atlas.knoppen.flatMap((k) => ["atlas_" + k.id, "atlas_" + k.id + "_voorstel"]), "atlas_profiel", "atlas_profiel_reden",
+          "seal_route_atlas", "seal_route_dacc", "seal_voorstel", "seal_voorstel_route",
           "seal_routes_verschil", "seal_motivering_nodig", "seal_herkomst",
           ...Object.keys(c.doelen).flatMap((k) => ["sov_" + k + "_knockout", "sov_" + k + "_weging", "inschrijving_sov_" + k + "_onder_minimum", "inschrijving_sov_" + k + "_punten"]),
           "sov_knockouts", "sov_score_max", "inschrijving_compleet", "inschrijving_afgewezen", "inschrijving_score",
@@ -249,7 +247,9 @@ export function sealHerkomst(c, res) {
 export function sealRegels(c, s, res) {
   const r = (id, n, k, d) => route(c, id).naam + " (" + route(c, id).rol + "): " + (n ? "SEAL-" + n : "niet te bepalen") + ", " + assen(c, k, d);
   const L = ["SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + " (" + sealHerkomst(c, res) + ")",
-    "- " + r("toets", res.seal_route_toets, res.toets_k, res.toets_d),
+    "- " + route(c, "atlas").naam + " (" + route(c, "atlas").rol + "): " + (res.seal_route_atlas ? "SEAL-" + res.seal_route_atlas +
+      ", profiel " + res.atlas_profiel + ". " + res.atlas_profiel_reden : "niet te bepalen, " + res.atlas_profiel_reden.toLowerCase()) +
+      " Stelknoppen: " + c.atlas.knoppen.map((k) => k.id + " " + (res["atlas_" + k.id] || "-")).join(", ") + ".",
     "- " + r("dacc", res.seal_route_dacc, res.dacc_k, res.dacc_d) + (s.dacc?.k || s.dacc?.d ? " (gekozen door de inkoper)" : " (voorstel uit de antwoorden)"),
     "- " + c.seal_routes.verschil[res.seal_routes_verschil]];
   if (res.seal_motivering_nodig) L.push("- Motivering: " + (s.sealMotivering || "nog niet ingevuld"));
@@ -257,7 +257,7 @@ export function sealRegels(c, s, res) {
     const n = res["seal_sov_" + k], std = res["seal_sov_" + k + "_standaard"];
     if ((s.sovMin || {})[k] != null) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + ", vastgelegd (standaard " +
       niveauNaam(c, std) + "). Motivering: " + ((s.sovMotivering || {})[k] || "nog niet ingevuld"));
-    else if (n !== res.seal_gebruikt) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + " (uit de classificatie)");
+    else if (n !== res.seal_gebruikt) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + " (uit ATLAS)");
   }
   return L;
 }
@@ -273,7 +273,7 @@ export function uitleg(c, res, e, status, reden) {
       : "Hoort bij niveau " + [...new Set(actief)].map((n) => c.niveaus[n]).join("/") + " en past bij je antwoorden.";
   }
   if (status === "open") {
-    return afgeleid(c, reden) ? "Hangt af van de classificatietoets (" + vraag(c, reden).short + "), die nog niet is ingevuld. Vul de toets in bij stap 1."
+    return afgeleid(c, reden) ? "Hangt af van ATLAS (" + vraag(c, reden).short + "): die stelknop is nog niet gezet. Zet hem bij stap 1."
       : "Hangt af van een vraag die nog open staat: \"" + vraag(c, reden).label + "\"";
   }
   if (reden === "niveau") {
@@ -293,7 +293,7 @@ export function vraag(c, key) {
 
 export function behoefteVraag(c, key) { return c.behoefte.vragen.find((q) => q.key === key); }
 
-// Een feit dat niet gevraagd wordt maar uit de classificatietoets volgt (B hoog, I hoog).
+// Een feit dat niet gevraagd wordt maar uit ATLAS volgt (B hoog, I hoog).
 export function afgeleid(c, key) { return c.afgeleid.find((a) => a.key === key); }
 
 // De onderbouwing bij een eis: waarom, hoe je het toetst, en wat al elders geregeld is.
@@ -341,7 +341,7 @@ export function kopSchermen(actief) {
   return h("header", { class: "top" }, h("div", { class: "in" },
     h("strong", {}, "Inkooptafel"), h("span", { class: "sub" }, "Achter de schermen:"),
     link("vier-cases.html", "Vier cases"), link("beleid.html", "Beleid als code"),
-    link("toets.html", "Classificatietoets"), link("samenhang.html", "Hoe het samenhangt"),
+    link("samenhang.html", "Hoe het samenhangt"),
     h("a", { href: "index.html", class: "rechts" }, "‹ Terug naar de wizard")));
 }
 
@@ -373,7 +373,7 @@ export function pakket(c, s, res, g) {
 export function caseNaam(c, s) { return (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop"; }
 
 // Het beslisspoor als JSON: alles wat de tool weet en besloot, herleidbaar naar de OpenFisca-variabelen.
-export function beslisspoor(c, s, res, g, toets) {
+export function beslisspoor(c, s, res, g) {
   const p = pakket(c, s, res, g);
   const eis = (status) => (x) => ({ id: x.eis.id, titel: x.eis.title, soort: x.eis.type, laag: x.eis.laag, sov: x.eis.sov,
     status, reden: x.reden || null, uitleg: uitleg(c, res, x.eis, status, x.reden), bron: x.eis.source_name, artikel: x.eis.article || null,
@@ -389,11 +389,13 @@ export function beslisspoor(c, s, res, g, toets) {
       ...((s.toelichting || {})[q.key] ? { toelichting: s.toelichting[q.key] } : {}),
       ...(q.feiten ? { zet: q.feiten, doet_ertoe: !!res[q.relevant] } : {}) })),
     vlaggen: Object.fromEntries([...c.vragen.map((q) => q.key), "boven_europese_drempel"].map((k) => [k, res[k]])),
-    classificatie: { bron: s.volledig && toets ? "volledige toets" : "korte vragen", invoer: s.volledig && toets ? toets.invoer : s.kort,
-      uitkomst: { proceskritikaliteit: res.proceskritikaliteit, beschikbaarheid: res.beschikbaarheid, integriteit: res.integriteit,
+    atlas: { bron: c.atlas.naam, kroonjuweel: (s.atlas || {}).kj || "onbekend", profiel: res.atlas_profiel || null, reden: res.atlas_profiel_reden,
+      stelknoppen: c.atlas.knoppen.map((k) => ({ id: k.id, titel: k.titel, stand: res["atlas_" + k.id] || null, voorstel: res["atlas_" + k.id + "_voorstel"] || null,
+        gezet_door_inkoper: !!(s.atlas || {})[k.id], variabele: "atlas_" + k.id })),
+      afgeleid: { proceskritikaliteit: res.proceskritikaliteit, beschikbaarheid: res.beschikbaarheid, integriteit: res.integriteit,
         vertrouwelijkheid: res.vertrouwelijkheid } },
     seal: {
-      routes: { toets: { niveau: res.seal_route_toets, k: res.toets_k, d: res.toets_d, variabele: "seal_route_toets" },
+      routes: { atlas: { niveau: res.seal_route_atlas, profiel: res.atlas_profiel || null, variabele: "seal_route_atlas" },
         dacc: { niveau: res.seal_route_dacc, k: res.dacc_k, d: res.dacc_d, gekozen_door_inkoper: !!(s.dacc?.k || s.dacc?.d), variabele: "seal_route_dacc" } },
       voorstel: res.seal_voorstel, voorstel_route: res.seal_voorstel_route, verschil: res.seal_routes_verschil,
       vastgelegd: s.seal || null, gebruikt: res.seal_gebruikt, herkomst: res.seal_herkomst,
