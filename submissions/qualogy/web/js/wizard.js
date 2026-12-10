@@ -36,7 +36,7 @@ const FASEN = [
     waarom: "Een besluit kan je behoefte veranderen, en daarmee het pakket. Daarom eerst oordelen, dan het pakket." },
   { nr: 3, titel: "Eisenpakket", schermen: [S.PAKKET, S.EXPORT],
     input: "De vlaggen, het minimum per SOV, de wetten die van toepassing zijn, de eisenbibliotheek en je besluiten over conflicten.",
-    wat: "OpenFisca kiest de eisen die passen bij niveau en behoefte. Functionele eisen bovenaan, dan per SOV de knock-out, wettelijke eisen en de rest. Filter op soort, bron, SOV of conflicttype.",
+    wat: "OpenFisca kiest de eisen die passen bij niveau en behoefte. Functionele eisen bovenaan, dan per SOV de knock-out, wettelijke en overige eisen, gunningscriteria, de stand van de conflicten, wat nog open staat en wat vervalt. Filter op soort, bron, SOV of conflicttype.",
     output: "Het eisenpakket (.md) en het beslisspoor (.json).",
     waarom: "Een jurist of de jury kan elke stap narekenen." },
 ];
@@ -641,8 +641,8 @@ function filterEis(x) {
 
 // De secties van het pakket in volgorde, gefilterd. Ook voor de onderdelen in het paneel.
 function pakketSecties(p) {
-  if (!p) return [["blok-3f", "Functionele eisen"], ["blok-3c", "Conflicten"], ["blok-3s", "SEAL-eisen per SOV"], ["blok-3w", "Wettelijke eisen"],
-    ["blok-3k", "Overige eisen (knock-out)"], ["blok-3g", "Gunningscriteria"], ["blok-3o", "Nog te bepalen"], ["blok-3v", "Vervallen"]]
+  if (!p) return [["blok-3f", "Functionele eisen"], ["blok-3s", "SEAL-eisen per SOV"], ["blok-3w", "Wettelijke eisen"],
+    ["blok-3k", "Overige eisen (knock-out)"], ["blok-3g", "Gunningscriteria"], ["blok-3c", "Conflicten"], ["blok-3o", "Nog te bepalen"], ["blok-3v", "Vervallen"]]
     .map(([id, titel]) => ({ id, titel, items: [] }));
   const f = s.filter || {};
   const soortZonder = (soort) => !f.soort || f.soort === soort;
@@ -651,11 +651,11 @@ function pakketSecties(p) {
   const score = soortZonder("gunning") && !f.bron && !f.sov;
   return [
     { id: "blok-3f", titel: "Functionele eisen", items: p.functioneel, aantal: p.functioneel.length },
-    { id: "blok-3c", titel: "Conflicten", items: kf, aantal: kf.length },
     { id: "blok-3s", titel: "SEAL-eisen per SOV", items: sov, aantal: sov.filter((x) => x.knockout).length },
     { id: "blok-3w", titel: "Wettelijke eisen", items: p.wet.filter(filterEis) },
     { id: "blok-3k", titel: "Overige eisen (knock-out)", items: p.knockout.filter(filterEis) },
     { id: "blok-3g", titel: "Gunningscriteria", items: p.gunning.filter(filterEis), extra: score ? 1 : 0 },
+    { id: "blok-3c", titel: "Conflicten", items: kf, aantal: kf.length },
     { id: "blok-3o", titel: "Nog te bepalen", items: p.open.filter(filterEis) },
     { id: "blok-3v", titel: "Vervallen", items: p.uit.filter(filterEis) },
   ].map((x) => ({ ...x, aantal: x.aantal ?? x.items.length + (x.extra || 0) }));
