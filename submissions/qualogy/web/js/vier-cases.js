@@ -93,7 +93,7 @@ function render() {
     h("h2", {}, "Wettelijk kader per case"),
     h("p", {}, "OpenFisca toetst per wet of hij geldt. Een eis die uit een wet volgt, neemt die uitkomst over, op elk SEAL-niveau."), wettelijk,
     h("h2", {}, "Conflicten per case"),
-    h("p", {}, "OpenFisca toetst de conflictregels (stap 2b) tegen dezelfde antwoorden. De tool meldt het conflict; de inkoper besluit."), conflictTabel,
+    h("p", {}, "OpenFisca toetst de conflictregels (stap 3) tegen dezelfde antwoorden. De tool meldt het conflict; de inkoper besluit."), conflictTabel,
     h("h2", {}, "SEAL per doel, na de regels"), profiel, praktijk);
 }
 
