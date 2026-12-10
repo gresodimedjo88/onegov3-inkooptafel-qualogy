@@ -1,0 +1,7 @@
+description: Weging van SOV-8 Milieu in de gewogen soevereiniteitsscore
+values:
+  2024-01-01:
+    value: 5
+metadata:
+  unit: procent
+  bron: EU Cloud Sovereignty Framework v1.2.1 (Europese Commissie), weging per doelstelling; overgenomen in procesflow 0.3, stap 1c.

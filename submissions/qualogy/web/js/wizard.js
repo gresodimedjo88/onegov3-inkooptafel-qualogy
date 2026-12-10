@@ -1,7 +1,7 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
 import { afgeleid, bereken, besluitTekst, bewaar, bronLink, caseStaat, CONFLICT_TYPE, conflictenVan, conflictOpen, conflictVraag, datum, details,
          download, fout, groepeer, h, inhoud, KEYS, link, mailto, markdown,
-         assen, niveauNaam, route, sealRegels, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
+         assen, niveauNaam, route, sealRegels, sovEisen, toetsStaat, wegingen, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetLink, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 let s = await wizardStaat();
@@ -46,7 +46,7 @@ const KORT = [
   { key: "v", label: "Hoe vertrouwelijk zijn de gegevens?",
     opties: [["openbaar", "Openbaar"], ["vertrouwelijk", "Vertrouwelijk"], ["geheim", "Geheim"], ["niet_ingevuld", "Weet ik niet"]] },
 ];
-const EISTABS = [["conflict", "Conflicten"], ["open", "Te doen"], ["in", "Waarom wel: in je bestek"], ["out", "Waarom niet: niet nodig"]];
+const EISTABS = [["conflict", "Conflicten"], ["open", "Te doen"], ["sov", "Per SOV"], ["in", "Waarom wel: in je bestek"], ["out", "Waarom niet: niet nodig"]];
 
 async function herbereken() {
   const nr = ++teller;
@@ -115,7 +115,7 @@ function subnav(f, g) {
   }
   if (f.nr === 3) {
     const tab = g ? eisTab(g) : null;
-    const aantal = { conflict: res ? conflictenVan(c, res).geraakt.length : undefined, open: g?.open.length, in: g?.in.length, out: g?.uit.length };
+    const aantal = { conflict: res ? conflictenVan(c, res).geraakt.length : undefined, sov: res?.sov_knockouts, open: g?.open.length, in: g?.in.length, out: g?.uit.length };
     return h("ol", { class: "sub" },
       EISTABS.map(([id, label]) => subItem(label, s.stap === S.EISEN && tab === id, () => ga({ stap: S.EISEN, tab: id }), aantal[id])),
       subItem("Export", s.stap === S.EXPORT, () => ga({ stap: S.EXPORT })));
@@ -348,7 +348,7 @@ function sovMinimum() {
     const winnaar = std !== basis && c.regels.find((r) => res[r.var] && r.doelen[k] === std);
     return winnaar ? (std > basis ? "↑ omdat " : "↓ omdat ") + winnaar.omdat : "volgt het algemene niveau";
   };
-  const kies = (k, n) => zet({ sovMin: { ...min, [k]: n } });
+  const kies = (k, w) => zet({ sovMin: { ...min, [k]: w === "" ? null : Number(w) } });
   return h("div", { class: "raster" }, h("table", {},
     h("caption", { class: "visueel-verborgen" }, "Minimum-SEAL per soevereiniteitsdoel"),
     h("thead", {}, h("tr", {}, h("th", {}, "Doel"), h("th", {}, "Weging"), h("th", {}, "Standaard"), h("th", {}, "Minimum"))),
@@ -359,9 +359,10 @@ function sovMinimum() {
         h("td", {}, sov.weging ? sov.weging + "%" : ""),
         h("td", {}, niveauNaam(c, res["seal_sov_" + k + "_standaard"]), h("span", { class: "meta" }, waarom(k))),
         h("td", {},
-          h("select", { "aria-label": "Minimum voor SOV-" + k, onchange: (e) => kies(k, Number(e.target.value)) },
-            [0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: (min[k] || 0) === n }, n ? "SEAL-" + n + " " + c.niveaus[n] : "Standaard"))),
-          min[k] ? h("label", { class: "besluit-veld", style: "margin-top:6px" }, h("span", { class: "meta" }, "Motivering"),
+          h("select", { "aria-label": "Minimum voor SOV-" + k, onchange: (e) => kies(k, e.target.value) },
+            ["", 0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: String(min[k] ?? "") === String(n) },
+              n === "" ? "Standaard" : n === 0 ? "SEAL-0: geen minimum" : "SEAL-" + n + " " + c.niveaus[n]))),
+          min[k] != null ? h("label", { class: "besluit-veld", style: "margin-top:6px" }, h("span", { class: "meta" }, "Motivering"),
             h("textarea", { rows: 2, onchange: (e) => zet({ sovMotivering: { ...mot, [k]: e.target.value } }, false) }, mot[k] || "")) : null));
     }))));
 }
@@ -427,7 +428,8 @@ function eisen() {
   const kf = conflictenVan(c, res);
   if (kf.geraakt.length) zin += " " + een(kf.geraakt.length, "conflict vraagt", "conflicten vragen") + " om een besluit.";
   intro.conflict = "Hier botsen behoefte, wet en eisen. De tool meldt het conflict, maar beslist niets: jij past de behoefte aan of legt een besluit vast.";
-  const aantal = { conflict: kf.geraakt.length, open: g.open.length, in: g.in.length, out: g.uit.length };
+  intro.sov = "Per doel een knock-out op het minimum uit stap 2, en de gewogen soevereiniteitsscore als gunningscriterium. Met de proefberekening zie je wat dat met een inschrijving doet.";
+  const aantal = { conflict: kf.geraakt.length, sov: res.sov_knockouts, open: g.open.length, in: g.in.length, out: g.uit.length };
   const waarom = { open: "Waarom nog open: ", in: "Waarom wel: ", out: "Waarom niet: " }[tab];
   const kaarten = lijst.map(({ eis, reden }) => {
     const open = s.open === eis.id;
@@ -457,7 +459,49 @@ function eisen() {
         label + " (" + aantal[id] + ")"))),
     h("p", { class: "hulp" }, intro[tab]),
     tab === "conflict" ? conflictLijst(kf)
+      : tab === "sov" ? sovPaneel(g)
       : h("div", { class: "lijst", role: "tabpanel" }, kaarten.length ? kaarten : h("p", {}, "Niets te doen. Alles is beantwoord.")));
+}
+
+// Stap 2b in beeld: per SOV de knock-out, de weging en de eisen die bijdragen, plus een proefberekening.
+function sovPaneel(g) {
+  const insch = s.inschrijving || {};
+  const zetInsch = (k, w) => zet({ inschrijving: { ...insch, [k]: w === "" ? null : Number(w) } });
+  const sov = sovEisen(c, res);
+  const bijdrage = (k) => g.in.filter((x) => (x.eis.sov || []).map(String).includes(String(k)));
+  const onder = Object.keys(c.doelen).filter((k) => res["inschrijving_sov_" + k + "_onder_minimum"]);
+  const gs = c.seal_routes.sov_eisen.gunning;
+  const uitkomst = onder.length
+    ? h("div", { class: "let-op", "aria-live": "polite" }, h("span", {}, h("strong", {}, "Afgewezen. "),
+        "Deze inschrijving blijft onder het minimum op " + onder.map((k) => "SOV-" + k + " " + c.doelen[k]).join(", ") + "."))
+    : h("div", { class: "info", "aria-live": "polite" },
+        h("strong", {}, "Score " + res.inschrijving_score.toFixed(1).replace(".", ",") + " van " + res.sov_score_max + (res.inschrijving_compleet ? "" : " (nog niet alles ingevuld)")),
+        h("span", {}, res.inschrijving_compleet ? "Geen knock-out geraakt." : "Een doel zonder niveau telt als 0 punten."));
+  return h("div", { class: "lijst", role: "tabpanel", style: "gap:16px" },
+    h("div", { class: "raster" }, h("table", {},
+      h("caption", { class: "visueel-verborgen" }, "SEAL-eisen per soevereiniteitsdoel"),
+      h("thead", {}, h("tr", {}, h("th", {}, "Doel"), h("th", {}, "Knock-out op het minimum"), h("th", {}, "Weging"),
+        h("th", {}, "Eisen in je bestek"), h("th", {}, "Proef: inschrijving"), h("th", {}, "Punten"))),
+      h("tbody", {}, sov.map((x) => {
+        const k = x.k, eisen = bijdrage(k);
+        return h("tr", {},
+          h("th", { scope: "row" }, "SOV-" + k + " " + c.doelen[k]),
+          h("td", {}, x.knockout ? [h("strong", {}, niveauNaam(c, res["seal_sov_" + k])), h("span", { class: "meta" }, x.tekst)]
+            : h("span", { class: "meta" }, x.tekst)),
+          h("td", {}, res["sov_" + k + "_weging"] + "%"),
+          h("td", {}, eisen.length, eisen.length ? h("span", { class: "meta" }, eisen.map((e) => e.eis.title).join(", ")) : null),
+          h("td", { style: res["inschrijving_sov_" + k + "_onder_minimum"] ? "background:var(--geelzacht)" : null },
+            h("select", { "aria-label": "Niveau van de inschrijving voor SOV-" + k, onchange: (e) => zetInsch(k, e.target.value) },
+              ["", 0, 1, 2, 3, 4].map((n) => h("option", { value: n, selected: String(insch[k] ?? "") === String(n) },
+                n === "" ? "Niet ingevuld" : "SEAL-" + n)))),
+          h("td", {}, res["inschrijving_sov_" + k + "_punten"].toFixed(1).replace(".", ",")));
+      })))),
+    uitkomst,
+    h("div", { class: "uitleg" }, h("strong", {}, "Gunningscriterium: " + gs.titel), h("span", {}, gs.tekst),
+      h("span", { class: "meta" }, h("strong", {}, "Weging: "), wegingen(c)),
+      h("span", { class: "meta" }, h("strong", {}, "Zo toets je het: "), gs.toetsing)),
+    h("span", { class: "hulp" }, "De proefberekening laat zien wat de regels doen; het beoordelen van echte inschrijvingen blijft mensenwerk. ",
+      h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.SEAL }) }, "Pas het minimum per SOV aan")));
 }
 
 // Stap 2c in beeld: de geraakte conflicten met een besluitveld, en de conflicten die nog kunnen ontstaan.
@@ -533,8 +577,12 @@ function document_(g) {
       " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + "). " + besluitTekst(k, (s.besluiten || {})[k.id])))),
     h("span", {}, "Wettelijk kader"), h("ul", {}, c.wetten.map((w) => h("li", {}, h("strong", {}, w.titel),
       " (", wetLink(w), ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w)))),
+    h("span", {}, "SEAL-eisen per SOV (knock-out): " + res.sov_knockouts),
+    h("ul", {}, sovEisen(c, res).map((x) => h("li", {}, x.knockout ? [h("strong", {}, x.titel), ". " + x.tekst] : x.tekst))),
     h("span", {}, "1. Eisen (knock-out): " + ko.length), h("ul", {}, ko.map(eisRegel)),
-    h("span", {}, "2. Gunningscriteria: " + gun.length), h("ul", {}, gun.map(eisRegel)),
+    h("span", {}, "2. Gunningscriteria: " + (gun.length + 1)),
+    h("ul", {}, h("li", {}, h("strong", {}, c.seal_routes.sov_eisen.gunning.titel), ". " + c.seal_routes.sov_eisen.gunning.tekst + " Weging: " + wegingen(c) + "."),
+      gun.map(eisRegel)),
     h("span", {}, "3. Nog te beantwoorden: " + g.open.length), h("ul", {}, g.open.map((x) => h("li", {}, x.eis.title + ": " + vraag(c, x.reden).label))),
     h("span", {}, "4. Verantwoording weggelaten eisen: " + g.uit.length),
     h("ul", {}, g.uit.map((x) => h("li", {}, h("strong", {}, x.eis.title), ": " + uitleg(c, res, x.eis, "weggelaten", x.reden)))),

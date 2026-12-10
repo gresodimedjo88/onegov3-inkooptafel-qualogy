@@ -7,7 +7,7 @@ het niveau dat hij zet, en de drempel voor "hoog", staan in de parameters
 Combineren: per doel wint het hoogste niveau van de regels die gelden. Geldt er geen regel voor
 een doel, dan volgt het doel het algemene SEAL-niveau. Dat is de standaard (seal_sov_<k>_standaard);
 de inkoper kan per doel een ander minimum vastleggen (seal_min_sov_<k>, met motivering in de wizard),
-en dan geldt dat (seal_sov_<k>). Een V van "onbekend" zet bewust niets:
+en dan geldt dat (seal_sov_<k>). SEAL-0 betekent: geen minimum, dus geen knock-out en geen SEAL-eisen voor dat doel. Een V van "onbekend" zet bewust niets:
 eerst uitzoeken, niet gokken.
 
 Dit zijn aannames van het team; rules.yaml bevat dezelfde regels voor de referentie-engine en
@@ -150,8 +150,8 @@ def _doel_standaard(k: int) -> type[Variable]:
 
 def _minimum(k: int) -> type[Variable]:
     return type(f"seal_min_sov_{k}", (Variable,), {
-        "value_type": int, "entity": Inkoop, "definition_period": DateUnit.YEAR, "default_value": 0,
-        "label": f"Minimum dat de inkoper vastlegt voor SOV-{k} {DOELEN[k]} (1-4); 0 = de standaard",
+        "value_type": int, "entity": Inkoop, "definition_period": DateUnit.YEAR, "default_value": -1,
+        "label": f"Minimum dat de inkoper vastlegt voor SOV-{k} {DOELEN[k]} (0-4; 0 = geen minimum); -1 = de standaard",
         "__module__": __name__,
     })
 
@@ -159,11 +159,11 @@ def _minimum(k: int) -> type[Variable]:
 def _doel(k: int) -> type[Variable]:
     def formula(inkoop, period):
         minimum = inkoop(f"seal_min_sov_{k}", period)
-        return np.where(minimum > 0, minimum, inkoop(f"seal_sov_{k}_standaard", period))
+        return np.where(minimum >= 0, minimum, inkoop(f"seal_sov_{k}_standaard", period))
 
     return type(f"seal_sov_{k}", (Variable,), {
         "value_type": int, "entity": Inkoop, "definition_period": DateUnit.YEAR,
-        "label": f"Minimum-SEAL voor SOV-{k} {DOELEN[k]}: wat de inkoper vastlegt, anders de standaard",
+        "label": f"Minimum-SEAL voor SOV-{k} {DOELEN[k]}: wat de inkoper vastlegt, anders de standaard (0 = geen minimum)",
         "formula": formula, "__module__": __name__,
     })
 

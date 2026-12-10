@@ -53,14 +53,31 @@ verschil:
     proceskritikaliteit en de vertrouwelijkheid in de toets opnieuw, en motiveer je keuze.
   onvolledig: Nog niet beide routes zijn te bepalen; vul de toets in of kies de kritikaliteit en de data.
 
-# Minimum per SOV (EU Cloud Sovereignty Framework v1.2.1): weging en waarop wordt beoordeeld.
-# Nederlandse vertaling door het team, nog laten toetsen.
+# Per SOV (EU Cloud Sovereignty Framework v1.2.1): waarop wordt beoordeeld. De weging in de score staat als
+# parameter in openfisca_inkooptafel/parameters/sov_score/weging/. Nederlandse vertaling door het team, nog laten toetsen.
 sov:
-  1: {weging: 15, beoordeeld_op: "Beslissingsbevoegdheid in de EU, waarborgen bij overname, EU-financiering, investeringen en banen in de EU, aansluiting op EU-initiatieven, doordraaien als de dienst stopt."}
-  2: {weging: 10, beoordeeld_op: "Toepasselijk recht, blootstelling aan extraterritoriale wetgeving, afdwingbare toegang door buitenlandse overheden, doorgiftebeperkingen, waar intellectueel eigendom ontstaat."}
-  3: {weging: 10, beoordeeld_op: "Sleutels alleen bij de klant, auditbare toegang, aantoonbaar verwijderen, opslag en verwerking in Europa, EU-controle over AI-modellen."}
-  4: {weging: 15, beoordeeld_op: "Migreren zonder lock-in, ondersteuning vanuit de EU, EU-talent, documentatie en broncode, EU-controle over kritieke onderaannemers."}
-  5: {weging: 20, beoordeeld_op: "Herkomst van hardware en firmware, waar software wordt gemaakt en bijgewerkt, afhankelijkheid van niet-EU-leveranciers, zicht op onderleveranciers."}
-  6: {weging: 15, beoordeeld_op: "Open interfaces, open licenties, transparante architectuur en datastromen, EU-onafhankelijkheid in rekenkracht."}
-  7: {weging: 10, beoordeeld_op: "Certificeringen, AVG, NIS2 en DORA, beveiligingsoperatie in de EU met toezicht op logs, tijdig melden, zelfstandig patchen, EU-auditrecht."}
-  8: {weging: 5, beoordeeld_op: "Energie-efficiëntie, circulaire hardware, openheid over uitstoot en water, hernieuwbare energie."}
+  1: {beoordeeld_op: "Beslissingsbevoegdheid in de EU, waarborgen bij overname, EU-financiering, investeringen en banen in de EU, aansluiting op EU-initiatieven, doordraaien als de dienst stopt."}
+  2: {beoordeeld_op: "Toepasselijk recht, blootstelling aan extraterritoriale wetgeving, afdwingbare toegang door buitenlandse overheden, doorgiftebeperkingen, waar intellectueel eigendom ontstaat."}
+  3: {beoordeeld_op: "Sleutels alleen bij de klant, auditbare toegang, aantoonbaar verwijderen, opslag en verwerking in Europa, EU-controle over AI-modellen."}
+  4: {beoordeeld_op: "Migreren zonder lock-in, ondersteuning vanuit de EU, EU-talent, documentatie en broncode, EU-controle over kritieke onderaannemers."}
+  5: {beoordeeld_op: "Herkomst van hardware en firmware, waar software wordt gemaakt en bijgewerkt, afhankelijkheid van niet-EU-leveranciers, zicht op onderleveranciers."}
+  6: {beoordeeld_op: "Open interfaces, open licenties, transparante architectuur en datastromen, EU-onafhankelijkheid in rekenkracht."}
+  7: {beoordeeld_op: "Certificeringen, AVG, NIS2 en DORA, beveiligingsoperatie in de EU met toezicht op logs, tijdig melden, zelfstandig patchen, EU-auditrecht."}
+  8: {beoordeeld_op: "Energie-efficiëntie, circulaire hardware, openheid over uitstoot en water, hernieuwbare energie."}
+
+# Stap 2b: de SEAL-eisen per SOV (sov_eisen.py). {k}, {naam}, {n}, {niveau} en {factoren} worden ingevuld.
+sov_eisen:
+  knockout:
+    titel: "Minimum SEAL-{n} op SOV-{k} {naam}"
+    tekst: >-
+      De inschrijving haalt op SOV-{k} {naam} minimaal SEAL-{n} ({niveau}) volgens het EU Cloud Sovereignty Framework.
+      Beoordeeld op: {factoren} Een inschrijving onder dit minimum wordt afgewezen.
+    toetsing: Zelfbeoordeling volgens het EU Cloud Sovereignty Framework per doelstelling, met onderbouwing; de opdrachtgever verifieert steekproefsgewijs.
+  geen_minimum: Geen minimum (SEAL-0) vastgelegd voor SOV-{k} {naam}, dus geen knock-out.
+  gunning:
+    titel: Gewogen soevereiniteitsscore
+    tekst: >-
+      De inschrijver geeft per doelstelling (SOV-1 tot en met SOV-8) het behaalde SEAL-niveau, met onderbouwing. De
+      score is de som van weging × behaald niveau / 4, in procenten. Een hogere score scoort beter op dit
+      gunningscriterium.
+    toetsing: Zelfbeoordeling volgens het EU Cloud Sovereignty Framework, met onderbouwing per doelstelling; de opdrachtgever verifieert de doelstellingen met de grootste weging.

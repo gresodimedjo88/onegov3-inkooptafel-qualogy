@@ -193,7 +193,10 @@ def bouw(tbs) -> dict:
         "seal_routes": {**bronnen.seal_routes(),
                         "matrix": {k: {d: int(getattr(getattr(p.seal_routes.matrix, f"k{k}"), f"d{d}")) for d in range(1, 5)}
                                    for k in range(1, 5)},
-                        "ondergrens": int(p.seal_routes.ondergrens)},
+                        "ondergrens": int(p.seal_routes.ondergrens),
+                        # De weging per SOV komt uit de parameters (sov_score/weging), de teksten uit het bestand.
+                        "sov": {k: {**v, "weging": float(getattr(p.sov_score.weging, f"sov_{k}"))}
+                                for k, v in bronnen.seal_routes()["sov"].items()}},
         # Stap 2c: de conflictregels die meedoen met de geladen bibliotheek, en wat (nog) niet meedoet.
         "conflicten": [_conflict(r) for r in conflicten.actieve(bronnen.eisen())],
         "conflicten_niet_opgenomen": bronnen.conflicten_niet_opgenomen(),

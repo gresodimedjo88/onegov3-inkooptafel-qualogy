@@ -66,7 +66,7 @@ export const KEYS = { WIZARD_KEY, TOETS_KEY };
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
            caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false,
-           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, besluiten: {} };
+           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {} };
 }
 
 export async function wizardStaat() {
@@ -77,7 +77,8 @@ export async function wizardStaat() {
 // De invoer voor OpenFisca uit de wizardstaat (en eventueel de volledige toets).
 export function wizardInvoer(s, toets) {
   const inv = { seal_niveau: s.seal, ...s.scope, dacc_kritikaliteit: s.dacc?.k || "onbekend", dacc_data: s.dacc?.d || "onbekend" };
-  for (const [k, n] of Object.entries(s.sovMin || {})) inv["seal_min_sov_" + k] = n || 0;
+  for (const [k, n] of Object.entries(s.sovMin || {})) if (n !== null && n !== undefined) inv["seal_min_sov_" + k] = n;
+  for (const [k, n] of Object.entries(s.inschrijving || {})) if (n !== null && n !== undefined) inv["inschrijving_sov_" + k] = n;
   if (s.volledig && toets) Object.assign(inv, toets.invoer);
   else Object.assign(inv, { oordeel_proceseigenaar: s.kort.pk, beschikbaarheid_kort: s.kort.b,
                             integriteit_kort: s.kort.i, vertrouwelijkheid_kort: s.kort.v });
@@ -95,6 +96,8 @@ export function uitvoerVariabelen(c) {
           "dacc_k", "dacc_d", "dacc_k_voorstel", "dacc_d_voorstel", "dacc_k_voorstel_reden", "dacc_d_voorstel_reden",
           "toets_k", "toets_d", "seal_route_toets", "seal_route_dacc", "seal_voorstel", "seal_voorstel_route",
           "seal_routes_verschil", "seal_motivering_nodig", "seal_herkomst",
+          ...Object.keys(c.doelen).flatMap((k) => ["sov_" + k + "_knockout", "sov_" + k + "_weging", "inschrijving_sov_" + k + "_onder_minimum", "inschrijving_sov_" + k + "_punten"]),
+          "sov_knockouts", "sov_score_max", "inschrijving_compleet", "inschrijving_afgewezen", "inschrijving_score",
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
           ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
@@ -175,7 +178,24 @@ export function wetUitleg(c, res, w) {
   return (eis && eis.why_not[reden]) || "Past niet bij je antwoord op “" + vraag(c, reden).label + "”.";
 }
 
-export function niveauNaam(c, n) { return (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+export function niveauNaam(c, n) { return n === 0 ? "Geen minimum (SEAL-0)" : (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
+
+// Stap 2b: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
+export function sovEis(c, res, k) {
+  const n = res["seal_sov_" + k];
+  const vul = (t) => t.replaceAll("{k}", k).replaceAll("{naam}", c.doelen[k]).replaceAll("{n}", n)
+    .replaceAll("{niveau}", c.niveaus[n] || "").replaceAll("{factoren}", (c.seal_routes.sov[k] || {}).beoordeeld_op || "");
+  const t = c.seal_routes.sov_eisen;
+  if (!res["sov_" + k + "_knockout"]) return { k, knockout: false, tekst: vul(t.geen_minimum) };
+  return { k, knockout: true, titel: vul(t.knockout.titel), tekst: vul(t.knockout.tekst), toetsing: t.knockout.toetsing };
+}
+
+export function sovEisen(c, res) { return Object.keys(c.doelen).map((k) => sovEis(c, res, k)); }
+
+// De wegingen als leesbare regel, bijvoorbeeld "SOV-1 Strategisch 15%".
+export function wegingen(c) {
+  return Object.keys(c.doelen).map((k) => "SOV-" + k + " " + c.doelen[k] + " " + c.seal_routes.sov[k].weging + "%").join(", ");
+}
 
 // Stap 1: de routes naar een SEAL-voorstel (teksten; de uitkomsten komen van OpenFisca).
 export function route(c, id) { return c.seal_routes.routes.find((r) => r.id === id) || { naam: id, rol: "" }; }
@@ -202,7 +222,7 @@ export function sealRegels(c, s, res) {
   if (res.seal_motivering_nodig) L.push("- Motivering: " + (s.sealMotivering || "nog niet ingevuld"));
   for (const k of Object.keys(c.doelen)) {
     const n = res["seal_sov_" + k], std = res["seal_sov_" + k + "_standaard"];
-    if ((s.sovMin || {})[k]) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + ", vastgelegd (standaard " +
+    if ((s.sovMin || {})[k] != null) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + ", vastgelegd (standaard " +
       niveauNaam(c, std) + "). Motivering: " + ((s.sovMotivering || {})[k] || "nog niet ingevuld"));
     else if (n !== res.seal_gebruikt) L.push("- Minimum SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, n) + " (uit de classificatie)");
   }
@@ -319,8 +339,12 @@ export function markdown(c, s, res, g) {
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
   const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
     (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");
+  const sov = sovEisen(c, res), gs = c.seal_routes.sov_eisen.gunning;
+  L.push("", "## SEAL-eisen per SOV (knock-out) (" + sov.filter((x) => x.knockout).length + ")",
+    ...sov.map((x) => x.knockout ? "- **" + x.titel + "**. " + x.tekst + "\n  Toetsing: " + x.toetsing : "- " + x.tekst));
   L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
-  L.push("", "## 2. Gunningscriteria (" + gun.length + ")", ...gun.map(regel));
+  L.push("", "## 2. Gunningscriteria (" + (gun.length + 1) + ")",
+    "- **" + gs.titel + "**. " + gs.tekst + " Weging: " + wegingen(c) + ".\n  Toetsing: " + gs.toetsing, ...gun.map(regel));
   L.push("", "## 3. Nog te beantwoorden (" + g.open.length + ")",
     ...g.open.map((x) => "- " + x.eis.title + ": " + vraag(c, x.reden).label));
   L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
