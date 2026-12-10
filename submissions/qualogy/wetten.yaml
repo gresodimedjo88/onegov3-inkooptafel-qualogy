@@ -1,0 +1,69 @@
+# Het wettelijk kader: verplichtingen uit wet- en regelgeving die OpenFisca per inkoop toetst.
+#
+# Per verplichting:
+#   wet          bron in data/sources.yaml; of de wet al geldt staat als parameter met ingangsdatum
+#                in openfisca_inkooptafel/parameters/wetten/<wet>/in_werking.yaml
+#   artikel      het artikel waar de verplichting uit volgt
+#   voorwaarden  wanneer de verplichting geldt: antwoorden op vragen uit questions.yaml (alle moeten kloppen)
+#   eisen        de eisen uit requirements.yaml die uit deze verplichting volgen. Die eisen nemen de
+#                uitkomst over: van toepassing = in je bestek (op elk SEAL-niveau), onbekend = te doen,
+#                niet van toepassing = niet nodig.
+#
+# OpenFisca maakt per verplichting de variabelen wet_<id> en wet_<id>_reden (openfisca_inkooptafel/wetten.py).
+# De voorwaarden van een eis (applies_when) moeten gelijk zijn aan die van de wet; een test bewaakt dat.
+
+wetten:
+  - id: avg_verwerker
+    wet: avg
+    artikel: art. 28
+    titel: Verwerkersovereenkomst
+    omschrijving: >-
+      Verwerkt een leverancier persoonsgegevens in opdracht van de gemeente, dan is hij verwerker.
+      De verwerking wordt geregeld in een overeenkomst met de afspraken uit artikel 28 lid 3:
+      verwerken alleen op instructie, geheimhouding, beveiliging (art. 32), subverwerkers alleen met
+      toestemming, bijstand bij rechten van betrokkenen, en teruggave of verwijdering na afloop.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+      persoonsgegevens: true
+    eisen: [AVG-VERWERKERSOVEREENKOMST]
+
+  - id: avg_doorgifte
+    wet: avg
+    artikel: hfst. V (art. 44-46)
+    titel: Doorgifte buiten de EER
+    omschrijving: >-
+      Komen persoonsgegevens buiten de Europese Economische Ruimte terecht (opslag, beheer of toegang
+      op afstand), dan mag dat alleen op basis van een adequaatheidsbesluit (art. 45) of met passende
+      waarborgen (art. 46), zoals modelcontractbepalingen.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+      persoonsgegevens: true
+      doorgifte_buiten_eer: true
+    eisen: [AVG-DOORGIFTE]
+
+  - id: cbw_ketenbeveiliging
+    wet: cbw
+    artikel: zorgplicht en meldplicht (NIS2 art. 21 lid 2 sub d en art. 23)
+    titel: Beveiliging van de toeleveringsketen
+    omschrijving: >-
+      Een essentiële of belangrijke entiteit onder de Cyberbeveiligingswet neemt passende maatregelen
+      voor de beveiliging van haar toeleveringsketen en meldt significante incidenten. Een leverancier
+      die de dienst beheert, hoort bij die keten.
+    voorwaarden:
+      leverancier_beheert_dienst: true
+      onder_cbw: true
+    eisen: [CBW-KETENBEVEILIGING]
+
+  - id: data_act_overstappen
+    wet: data-act
+    artikel: hfst. VI (art. 23-31)
+    titel: Overstappen tussen gegevensverwerkingsdiensten
+    omschrijving: >-
+      Een aanbieder van een gegevensverwerkingsdienst (zoals SaaS of hosting) maakt overstappen naar een
+      andere aanbieder of naar eigen infrastructuur mogelijk. Het contract regelt een opzegtermijn van
+      hoogstens twee maanden, een overgangsperiode van hoogstens 30 dagen en de export van de gegevens.
+      Overstapkosten mogen tot 12 januari 2027 niet hoger zijn dan de kostprijs; daarna zijn ze niet meer
+      toegestaan (art. 29).
+    voorwaarden:
+      cloud: true
+    eisen: [DA-OVERSTAPPEN]

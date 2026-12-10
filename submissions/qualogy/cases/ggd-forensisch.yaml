@@ -25,6 +25,7 @@ scope:
   persoonsgegevens: true
   zeer_gevoelig: true
   zorg: true
+  doorgifte_buiten_eer: null  # staat niet in de aankondiging
   hoge_burgerimpact: true
   wettelijke_taak: true
   kritiek_proces: null

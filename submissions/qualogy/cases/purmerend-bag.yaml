@@ -29,6 +29,7 @@ scope:
   persoonsgegevens: null # dossiers/accounts? bewust onbekend
   zeer_gevoelig: false
   zorg: false
+  doorgifte_buiten_eer: null  # staat niet in de aankondiging
   hoge_burgerimpact: false
   wettelijke_taak: true  # Wet BAG
   kritiek_proces: true   # aanname: BAG-bijhouding als kritiek proces; check IBD-lijst

@@ -77,10 +77,11 @@ requirements:
     type: eis
     title: Geen doorgifte buiten de EER zonder grondslag
     text: De leverancier geeft persoonsgegevens niet door naar landen buiten de EER, ook niet via toegang op afstand, tenzij er een geldige grondslag is volgens hoofdstuk V AVG en de opdrachtgever vooraf schriftelijk heeft ingestemd.
-    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true}
+    applies_when: {leverancier_beheert_dienst: true, persoonsgegevens: true, doorgifte_buiten_eer: true}
     why_not:
       leverancier_beheert_dienst: De leverancier verwerkt je gegevens niet, dus hij kan ze ook niet doorgeven.
       persoonsgegevens: Er worden geen persoonsgegevens verwerkt.
+      doorgifte_buiten_eer: De persoonsgegevens blijven binnen de EER, dus hoofdstuk V van de AVG is niet van toepassing.
     rationale: Doorgifte buiten de EER mag alleen onder de voorwaarden van de AVG.
     toetsing: Opgave van alle verwerkingslocaties en toegang op afstand, met grondslag per land.
     marktimpact: laag

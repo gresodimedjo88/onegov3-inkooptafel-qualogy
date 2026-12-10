@@ -1,0 +1,7 @@
+description: "De Data Act is van toepassing (art. 50: vanaf 12 september 2025)"
+reference: https://eur-lex.europa.eu/eli/reg/2023/2854/oj
+values:
+  1900-01-01:
+    value: false
+  2025-09-12:
+    value: true

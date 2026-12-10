@@ -22,6 +22,7 @@
     persoonsgegevens: onbekend
     zeer_gevoelig: nee
     zorg: nee
+    doorgifte_buiten_eer: onbekend
     hoge_burgerimpact: nee
     wettelijke_taak: ja
     kritiek_proces: ja
@@ -40,6 +41,10 @@
     seal_sov_6: 2
     seal_sov_7: 3
     seal_sov_8: 2
+    wet_avg_verwerker: onbekend
+    wet_avg_doorgifte: onbekend
+    wet_cbw_ketenbeveiliging: van_toepassing
+    wet_data_act_overstappen: van_toepassing
     eis_avg_verwerkersovereenkomst: open
     eis_avg_subverwerkers: open
     eis_avg_doorgifte: open
@@ -142,6 +147,7 @@
     persoonsgegevens: ja
     zeer_gevoelig: ja
     zorg: ja
+    doorgifte_buiten_eer: onbekend
     hoge_burgerimpact: ja
     wettelijke_taak: ja
     kritiek_proces: onbekend
@@ -160,9 +166,13 @@
     seal_sov_6: 3
     seal_sov_7: 3
     seal_sov_8: 3
+    wet_avg_verwerker: van_toepassing
+    wet_avg_doorgifte: onbekend
+    wet_cbw_ketenbeveiliging: van_toepassing
+    wet_data_act_overstappen: van_toepassing
     eis_avg_verwerkersovereenkomst: opgenomen
     eis_avg_subverwerkers: opgenomen
-    eis_avg_doorgifte: opgenomen
+    eis_avg_doorgifte: open
     eis_avg_beveiliging: opgenomen
     eis_avg_datalek: opgenomen
     eis_avg_dpia_medewerking: opgenomen
@@ -262,6 +272,7 @@
     persoonsgegevens: onbekend
     zeer_gevoelig: onbekend
     zorg: nee
+    doorgifte_buiten_eer: nee
     hoge_burgerimpact: nee
     wettelijke_taak: nee
     kritiek_proces: nee
@@ -276,6 +287,10 @@
     seal_sov_6: 2
     seal_sov_7: 2
     seal_sov_8: 2
+    wet_avg_verwerker: niet_van_toepassing
+    wet_avg_doorgifte: niet_van_toepassing
+    wet_cbw_ketenbeveiliging: niet_van_toepassing
+    wet_data_act_overstappen: niet_van_toepassing
     eis_avg_verwerkersovereenkomst: weggelaten
     eis_avg_subverwerkers: weggelaten
     eis_avg_doorgifte: weggelaten
@@ -378,6 +393,7 @@
     persoonsgegevens: ja
     zeer_gevoelig: ja
     zorg: nee
+    doorgifte_buiten_eer: nee
     hoge_burgerimpact: ja
     wettelijke_taak: ja
     kritiek_proces: ja
@@ -396,9 +412,13 @@
     seal_sov_6: 3
     seal_sov_7: 3
     seal_sov_8: 3
+    wet_avg_verwerker: van_toepassing
+    wet_avg_doorgifte: niet_van_toepassing
+    wet_cbw_ketenbeveiliging: van_toepassing
+    wet_data_act_overstappen: van_toepassing
     eis_avg_verwerkersovereenkomst: opgenomen
     eis_avg_subverwerkers: opgenomen
-    eis_avg_doorgifte: opgenomen
+    eis_avg_doorgifte: weggelaten
     eis_avg_beveiliging: opgenomen
     eis_avg_datalek: opgenomen
     eis_avg_dpia_medewerking: opgenomen

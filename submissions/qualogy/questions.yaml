@@ -214,10 +214,10 @@ questions:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
 
-  # --- Je organisatie ----------------------------------------------------------
+  # --- Wettelijk kader (eigen scherm in de wizard, met de wetten die gelden) ---
   - key: onder_cbw
     short: Onder Cbw
-    section: Je organisatie
+    section: Wettelijk kader
     label: Valt je organisatie onder de Cyberbeveiligingswet (essentiële of belangrijke entiteit)?
     help: "Overheidsorganisaties vallen er in de regel onder; check het bij je CISO."
     herkomst: ["4.3"]
@@ -228,9 +228,20 @@ questions:
 
   - key: kritieke_entiteit
     short: Kritieke entiteit
-    section: Je organisatie
+    section: Wettelijk kader
     label: Is je organisatie aangewezen als kritieke entiteit onder de Wwke?
     herkomst: ["4.3"]
+    unknown: true
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: doorgifte_buiten_eer
+    short: Gegevens buiten de EER
+    section: Wettelijk kader
+    label: Kunnen persoonsgegevens buiten de EER terechtkomen?
+    herkomst: ["3.3", "5.4"]
+    help: "Bijvoorbeeld opslag, beheer of ondersteuning op afstand door de leverancier of zijn onderaannemers buiten de Europese Economische Ruimte."
     unknown: true
     options:
       - {value: true, label: "Ja"}

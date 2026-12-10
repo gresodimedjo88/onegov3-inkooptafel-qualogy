@@ -33,8 +33,8 @@ async function post(url, body) {
 }
 
 // Rekent met OpenFisca. entiteiten: {id: {variabele: waarde}}. Geeft {id: {variabele: waarde}}.
-export async function bereken(entiteiten, uitvoer, api = "/api") {
-  const { periode } = await inhoud();
+export async function bereken(entiteiten, uitvoer, api = "/api", jaar = null) {
+  const periode = jaar || (await inhoud()).periode;
   const data = await post(api + "/calculate", verzoek(entiteiten, uitvoer, periode));
   const uit = {};
   for (const [id, vars] of Object.entries(data.inkopen)) {
@@ -92,6 +92,7 @@ export function uitvoerVariabelen(c) {
           ...c.regels.map((r) => r.var), ...Object.keys(c.doelen).map((k) => "seal_sov_" + k),
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
+          ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
           ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant)];
 }
 
@@ -106,11 +107,38 @@ export function groepeer(c, res, eisen = c.eisen) {
   return g;
 }
 
+export function wet(c, id) { return c.wetten.find((w) => w.id === id); }
+
+export function datum(iso) {
+  return iso ? new Date(iso + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "?";
+}
+
+export const WET_STATUS = { van_toepassing: ["Geldt", "in"], onbekend: ["Hangt af van een vraag", "open"],
+  niet_van_toepassing: ["Geldt niet", "out"] };
+
+// Waarom een wet wel of niet geldt (tekst; de uitkomst komt van OpenFisca).
+export function wetUitleg(c, res, w) {
+  const st = res[w.var], reden = res[w.var + "_reden"];
+  if (st === "van_toepassing") {
+    return "Geldt, want: " + Object.entries(w.voorwaarden).map(([k, v]) => {
+      const q = vraag(c, k);
+      return q.short + ": " + v.map((n) => (q.options || []).find((o) => o.naam === n)?.label ?? n).join(" of ");
+    }).join(" · ") + ".";
+  }
+  if (reden === "niet_in_werking") return w.wet_naam + " geldt pas vanaf " + datum(w.in_werking_vanaf) + ".";
+  if (st === "onbekend") return "Hangt af van de vraag: “" + vraag(c, reden).label + "”";
+  const eis = c.eisen.find((e) => w.eisen.includes(e.id));
+  return (eis && eis.why_not[reden]) || "Past niet bij je antwoord op “" + vraag(c, reden).label + "”.";
+}
+
 export function niveauNaam(c, n) { return (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
 
 // Leesbare uitleg bij een eis en zijn status (alleen tekst; de status komt van OpenFisca).
 export function uitleg(c, res, e, status, reden) {
   const actief = e.sov.length ? e.sov.map((k) => res["seal_sov_" + k]) : [res.seal_gebruikt];
+  const w = e.wet && wet(c, e.wet);
+  if (w && status === "opgenomen") return "Wettelijke verplichting: " + w.wet_naam + " " + w.artikel + " geldt voor deze inkoop, op elk niveau.";
+  if (w && reden === "niet_in_werking") return w.wet_naam + " geldt pas vanaf " + datum(w.in_werking_vanaf) + ", dus deze eis nog niet.";
   if (status === "opgenomen") {
     return e.floor ? "Wettelijke verplichting; geldt op elk niveau."
       : "Hoort bij niveau " + [...new Set(actief)].map((n) => c.niveaus[n]).join("/") + " en past bij je antwoorden.";
@@ -184,6 +212,10 @@ export function markdown(c, s, res, g) {
     "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: niveau onbekend, navragen bij de informatiemanager)" : "")];
   const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
   for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
+  L.push("", "## Wettelijk kader");
+  for (const w of c.wetten) {
+    L.push("- **" + w.titel + "** (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
+  }
   const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
   const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bron(x.eis) + "._" +
     (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");

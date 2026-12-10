@@ -1,5 +1,5 @@
 // Hoe het samenhangt: het rekenspoor van OpenFisca voor jouw wizard, als diagram.
-import { fout, h, inhoud, kopSchermen, niveauNaam, spoor, toetsStaat, uitleg, uitvoerVariabelen, vraag, wizardInvoer, wizardStaat } from "./common.js";
+import { fout, h, inhoud, kopSchermen, niveauNaam, spoor, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 document.body.prepend(kopSchermen("samenhang.html"));
@@ -35,6 +35,8 @@ function label(k) {
   }
   const r = c.regels.find((x) => x.var === k);
   if (r) return "Regel: " + r.omdat.replace(/ en een /, "\nen een ") + "\n" + Object.entries(r.doelen).map(([d, n]) => "SOV-" + d + " ≥ SEAL-" + n).join(", ");
+  const w = c.wetten.find((x) => x.var === k);
+  if (w) return "Wet: " + w.titel + "\n" + w.wet_naam.replace(/ \(.*\)$/, "") + ", " + w.artikel.replace(/ \(.*\)$/, "") + "\n" + WET_STATUS[v][0].toLowerCase();
   if (k.startsWith("seal_sov_")) { const d = k.slice(9); return "SOV-" + d + " " + c.doelen[d] + "\n" + niveauNaam(c, v); }
   const e = c.eisen.find((x) => x.var === k);
   if (e) return e.title + "\n" + { opgenomen: "in bestek", open: "te doen", weggelaten: "niet nodig" }[v];
@@ -49,7 +51,7 @@ function kolommen() {
   const sov = Object.keys(c.doelen).map((d) => "seal_sov_" + d)
     .filter((k) => alles || eisen.some((e) => tr[e]?.afhankelijk.includes(k)));
   return [["Jouw antwoorden", [...antwoorden, "seal_niveau"]], ["Uitkomst toets en de inkoop", [...UITKOMST, ...AFGELEID, ...SCOPE]],
-          ["Regels", [...regels, "seal_gebruikt"]], ["SEAL per doel", sov], ["Eisen", eisen]];
+          ["Regels", [...regels, "seal_gebruikt"]], ["SEAL per doel en wetten", [...sov, ...c.wetten.map((w) => w.var)]], ["Eisen", eisen]];
 }
 
 // Volg afhankelijkheden door verborgen tussenstappen heen (zoals leveranciersafhankelijk).
@@ -65,7 +67,14 @@ function bronnen(k, zichtbaar, gezien = new Set()) {
 }
 
 function kleur(van, naar) {
+  const w = c.wetten.find((x) => x.var === naar);
+  if (w) {
+    const st = waarde(naar), reden = waarde(naar + "_reden");
+    if (st === "van_toepassing") return KLEUR.ok;
+    return van === reden ? (st === "onbekend" ? KLEUR.open : KLEUR.fout) : KLEUR.uit;
+  }
   const e = c.eisen.find((x) => x.var === naar);
+  if (e && e.wet) return { opgenomen: KLEUR.ok, open: KLEUR.open, weggelaten: KLEUR.fout }[waarde(naar)];
   if (e) {
     const st = waarde(naar), reden = waarde(naar + "_reden");
     if (st === "opgenomen") return KLEUR.ok;
@@ -98,6 +107,7 @@ function dot() {
       const v = waarde(k);
       if (c.eisen.some((e) => e.var === k)) [fill, rand] = v === "opgenomen" ? ["#E3EFE6", KLEUR.ok] : v === "open" ? ["#FFF4D6", KLEUR.open] : ["#F3F3F3", "#B4B4B4"];
       else if (c.regels.some((r) => r.var === k)) [fill, rand] = v ? ["#E6F1F8", "#01689B"] : ["#F3F3F3", "#B4B4B4"];
+      else if (c.wetten.some((w) => w.var === k)) [fill, rand] = v === "van_toepassing" ? ["#E3EFE6", KLEUR.ok] : v === "onbekend" ? ["#FFF4D6", KLEUR.open] : ["#F3F3F3", "#B4B4B4"];
       else if (i === 0) [fill, rand] = ["#E6F1F8", "#01689B"];
       L.push(k + " [label=" + q(label(k)) + ', fillcolor="' + fill + '", color="' + rand + '"];');
     }
@@ -137,7 +147,7 @@ function render() {
   main.replaceChildren(
     h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("h1", {}, "Hoe het samenhangt"),
       h("p", { class: "lead" }, "Het rekenspoor van OpenFisca voor je huidige wizard (" + caseNaam + ", " +
-        (s.volledig && toets ? "met de volledige classificatietoets" : "met de korte vragen") + "). Van links naar rechts: je antwoorden, de uitkomst, de regels, het niveau per doel, de eisen."),
+        (s.volledig && toets ? "met de volledige classificatietoets" : "met de korte vragen") + "). Van links naar rechts: je antwoorden, de uitkomst, de regels, het niveau per doel en de wetten, de eisen."),
       h("p", {}, h("a", { href: "index.html" }, "Wijzig je antwoorden in de wizard"), " · ", h("a", { href: "toets.html" }, "Open de classificatietoets"))),
     h("div", { class: "knoppen" },
       h("label", {}, h("input", { type: "checkbox", checked: alles, onchange: (e) => { alles = e.target.checked; render(); } }),

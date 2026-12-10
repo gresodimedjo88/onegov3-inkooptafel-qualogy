@@ -66,8 +66,8 @@ def referentie(doc: dict, lib=LIB):
     return objectives, uit
 
 
-def vergelijk(docs: list[dict]):
-    sim = simuleer(docs)
+def vergelijk(docs: list[dict], sim=None):
+    sim = sim or simuleer(docs)
     refs = [referentie(doc)[1] for doc in docs]
     for eis in LIB["requirements"]:
         naam = bronnen.eis_variabele(eis["id"])
@@ -90,6 +90,8 @@ PROFIELEN = [
     {"proceskritikaliteit": "ondersteunend", "B": 2, "I": 2, "V": "openbaar"},
     {"proceskritikaliteit": "onbekend", "B": None, "I": 5, "V": "vertrouwelijk"},
 ]
+
+
 
 
 def test_alle_combinaties_gelijk_aan_referentie():
@@ -262,3 +264,46 @@ def test_vragen_vallen_weg_als_de_leverancier_niets_beheert():
     niet = {q["key"] for q in QUESTIONS if not sim.calculate(f"vraag_{q['key']}_relevant", P)[0]}
     assert {"gedeeld_gebruik", "kritiek_proces", "onder_cbw", "kritieke_entiteit"} <= niet
     assert "leverancier_beheert_dienst" not in niet
+
+
+def test_eisen_uit_een_wet_hebben_dezelfde_voorwaarden():
+    """Een eis die uit een wet volgt, is een wettelijke bodem met precies de voorwaarden van de wet."""
+    eisen = {e["id"]: e for e in LIB["requirements"]}
+    for wet in bronnen.wetten():
+        assert wet["eisen"], wet["id"]
+        for eis_id in wet["eisen"]:
+            eis = eisen[eis_id]
+            assert eis.get("floor"), eis_id
+            assert list((eis.get("applies_when") or {}).items()) == list(wet["voorwaarden"].items()), eis_id
+            assert eis["source"] == wet["wet"], eis_id
+
+
+def test_wettelijk_kader_per_case():
+    sim = simuleer(list(CASES.values()))
+    uit = {w["id"]: dict(zip(CASES, sim.calculate(bronnen.wet_variabele(w["id"]), P).decode_to_str(), strict=True))
+           for w in bronnen.wetten()}
+    assert uit == {
+        "avg_verwerker": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
+                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "avg_doorgifte": {"amsterdam-hent": "niet_van_toepassing", "ggd-forensisch": "onbekend",
+                          "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "onbekend"},
+        "cbw_ketenbeveiliging": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
+                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+        "data_act_overstappen": {"amsterdam-hent": "van_toepassing", "ggd-forensisch": "van_toepassing",
+                                 "ggd-hn-reseller": "niet_van_toepassing", "purmerend-bag": "van_toepassing"},
+    }
+
+
+def test_wet_geldt_pas_vanaf_de_ingangsdatum():
+    """De Data Act geldt vanaf 12 september 2025: in 2025 (rekendatum 1 januari) nog niet, in 2026 wel."""
+    hent = invoer(CASES["amsterdam-hent"])
+    jaren = {jaar: {k: {jaar: next(iter(v.values()))} for k, v in hent.items()} for jaar in ("2025", "2026")}
+    for jaar, verwacht in (("2025", ("niet_van_toepassing", "niet_in_werking", "weggelaten")),
+                           ("2026", ("van_toepassing", "", "opgenomen"))):
+        sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {"hent": jaren[jaar]}})
+        uit = (sim.calculate("wet_data_act_overstappen", jaar).decode_to_str()[0],
+               sim.calculate("wet_data_act_overstappen_reden", jaar)[0],
+               sim.calculate("eis_da_overstappen", jaar).decode_to_str()[0])
+        assert uit == verwacht, jaar
+    assert TBS.parameters("2027-01-11").wetten.data_act.overstapkosten_toegestaan
+    assert not TBS.parameters("2027-01-12").wetten.data_act.overstapkosten_toegestaan

@@ -9,6 +9,8 @@ De regels (gelijk aan tooling/inkooptafel/selectie.py):
   Een eis met soevereiniteitsdoelen kijkt naar het niveau van die doelen (seal_sov_<k>).
 - Klopt een voorwaarde niet, dan valt de eis weg; dat gaat voor een onbekend feit.
 - Is een feit onbekend, dan staat de eis open: eerst vragen, niet weglaten.
+- Volgt een eis uit een wet (wetten.yaml), dan neemt hij de uitkomst van die wet over (wet_<id>):
+  van toepassing = opgenomen, onbekend = open, niet van toepassing = weggelaten, op elk SEAL-niveau.
 """
 
 from __future__ import annotations
@@ -18,9 +20,9 @@ from openfisca_core.indexed_enums import Enum
 from openfisca_core.periods import DateUnit
 from openfisca_core.variables import Variable
 
-from . import bronnen, feiten
+from . import bronnen, feiten, wetten
 from .entities import Inkoop
-from .enums import EisStatus
+from .enums import EisStatus, Toepassing
 
 
 def niveau_past(eis: dict, inkoop, period) -> np.ndarray:
@@ -42,19 +44,8 @@ def voorwaarde(feit: str, gewenst, inkoop, period) -> tuple[np.ndarray, np.ndarr
 
 
 def beoordeel(eis: dict, inkoop, period) -> tuple[np.ndarray, np.ndarray]:
-    n = inkoop.count
     past = niveau_past(eis, inkoop, period)
-    faalt = np.zeros(n, dtype=bool)
-    onbekend = np.zeros(n, dtype=bool)
-    faal_reden = np.full(n, "", dtype=object)
-    open_reden = np.full(n, "", dtype=object)
-    for feit, gewenst in (eis.get("applies_when") or {}).items():
-        bekend, klopt = voorwaarde(feit, gewenst, inkoop, period)
-        faal = bekend & ~klopt
-        faal_reden = np.where(faal & ~faalt, feit, faal_reden)
-        open_reden = np.where(~bekend & ~onbekend, feit, open_reden)
-        faalt |= faal
-        onbekend |= ~bekend
+    faalt, onbekend, faal_reden, open_reden = feiten.toets_voorwaarden(eis.get("applies_when"), inkoop, period)
     status = np.select([~past, faalt, onbekend],
                        [EisStatus.weggelaten, EisStatus.weggelaten, EisStatus.open], EisStatus.opgenomen)
     reden = np.select([~past, faalt, onbekend], ["niveau", faal_reden, open_reden], "")
@@ -68,6 +59,20 @@ def _referentie(eis: dict) -> list[str]:
 
 
 def _formules(eis: dict):
+    wet = wetten.WET_VAN_EIS.get(eis["id"])
+    if wet:
+        naam = bronnen.wet_variabele(wet["id"])
+
+        def status_uit_wet(inkoop, period):
+            w = inkoop(naam, period)
+            return np.select([w == Toepassing.van_toepassing, w == Toepassing.onbekend],
+                             [EisStatus.opgenomen, EisStatus.open], EisStatus.weggelaten)
+
+        def reden_uit_wet(inkoop, period):
+            return inkoop(naam + "_reden", period)
+
+        return status_uit_wet, reden_uit_wet
+
     def status(inkoop, period):
         return beoordeel(eis, inkoop, period)[0]
 

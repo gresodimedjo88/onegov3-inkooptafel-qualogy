@@ -1,8 +1,8 @@
 """Welke vragen doen er nog toe? Per vraag een variabele vraag_<key>_relevant.
 
 Een vraag is relevant als er een eis is die van het antwoord afhangt en die verder nog kan
-gelden: het SEAL-niveau past en geen andere voorwaarde faalt (een onbekende andere voorwaarde
-telt als "kan nog gelden"). Is een vraag niet relevant, dan verandert geen enkel antwoord erop
+gelden: het SEAL-niveau past, de wet waar hij uit volgt is in werking, en geen andere voorwaarde
+faalt (een onbekende andere voorwaarde telt als "kan nog gelden"). Is een vraag niet relevant, dan verandert geen enkel antwoord erop
 de eisenset; de wizard slaat hem dan over.
 """
 
@@ -12,17 +12,20 @@ import numpy as np
 from openfisca_core.periods import DateUnit
 from openfisca_core.variables import Variable
 
-from . import bronnen, eisen
+from . import bronnen, eisen, wetten
 from .entities import Inkoop
 
 
 def _variabele(key: str, bibliotheek: list[dict]) -> type[Variable]:
     afhankelijk = [e for e in bibliotheek if key in (e.get("applies_when") or {})]
 
-    def formula(inkoop, period):
+    def formula(inkoop, period, parameters):
         relevant = np.zeros(inkoop.count, dtype=bool)
         for eis in afhankelijk:
             kan = eisen.niveau_past(eis, inkoop, period)
+            wet = wetten.WET_VAN_EIS.get(eis["id"])
+            if wet and not getattr(parameters(period).wetten, wetten.parameter_naam(wet)).in_werking:
+                continue  # de wet geldt nog niet, dus de eis ook niet
             for feit, gewenst in eis["applies_when"].items():
                 if feit != key:
                     bekend, klopt = eisen.voorwaarde(feit, gewenst, inkoop, period)

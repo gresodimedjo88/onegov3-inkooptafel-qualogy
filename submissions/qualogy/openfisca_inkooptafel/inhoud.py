@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import yaml
 
-from . import afgeleid, bronnen, feiten, soevereiniteit, toets
+from . import afgeleid, bronnen, feiten, soevereiniteit, toets, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -37,6 +37,20 @@ def _eis(e: dict) -> dict:
         "laag": e.get("laag"), "rationale": e.get("rationale"), "toetsing": e.get("toetsing"),
         "marktimpact": e.get("marktimpact"), "geldig_vanaf": e.get("geldig_vanaf"),
         "gedekt_door": e.get("gedekt_door"), "herkomst": e.get("herkomst") or [],
+        "wet": (wetten.WET_VAN_EIS.get(e["id"]) or {}).get("id"),
+    }
+
+
+def _wet(w: dict, tbs) -> dict:
+    bron = bronnen.bronnen().get(w["wet"], {"name": w["wet"]})
+    param = getattr(tbs.parameters.wetten, wetten.parameter_naam(w)).in_werking
+    vanaf = next((v.instant_str for v in sorted(param.values_list, key=lambda v: v.instant_str) if v.value), None)
+    return {
+        "id": w["id"], "var": bronnen.wet_variabele(w["id"]), "titel": w["titel"], "wet": w["wet"],
+        "wet_naam": bron["name"], "url": bron.get("url"), "artikel": w["artikel"], "omschrijving": w["omschrijving"],
+        "voorwaarden": {k: [_waarde(k, x) for x in (v if isinstance(v, list) else [v])]
+                        for k, v in w["voorwaarden"].items()},
+        "eisen": w["eisen"], "in_werking_vanaf": vanaf,
     }
 
 
@@ -130,6 +144,7 @@ def bouw(tbs) -> dict:
         })
     reform = bronnen.reform("eigen_beleid")
     gewijzigd = {w["id"]: w for w in reform["wijzigingen"]}
+    da = p.wetten.data_act
     return {
         "periode": PERIODE,
         "niveaus": NIVEAUS, "niveau_uitleg": NIVEAU_UITLEG,
@@ -156,4 +171,11 @@ def bouw(tbs) -> dict:
                    "eisen": [{**_eis(e), "reden": gewijzigd[e["id"]]["reden"]}
                              for e in bronnen.eisen_met(reform["wijzigingen"]) if e["id"] in gewijzigd],
                    "yaml": (bronnen.PACKAGE / "reforms" / "eigen_beleid.yaml").read_text("utf-8")},
+        "wetten": [_wet(w, tbs) for w in bronnen.wetten()],
+        "data_act": {"max_opzegtermijn_maanden": int(da.max_opzegtermijn_maanden),
+                     "max_overgangsperiode_dagen": int(da.max_overgangsperiode_dagen), "overstapkosten_tot": "2027-01-12"},
+        "beleid": {"jaren": ["2025", PERIODE],
+                   "wetten_yaml": (bronnen.SUBMISSION / "wetten.yaml").read_text("utf-8"),
+                   "in_werking_yaml": (bronnen.PACKAGE / "parameters" / "wetten" / "data_act" / "in_werking.yaml")
+                   .read_text("utf-8")},
     }

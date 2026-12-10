@@ -100,7 +100,7 @@ function uitkomst() {
 
 async function gebruik() {
   const w = await wizardStaat();
-  bewaar(KEYS.WIZARD_KEY, { ...w, volledig: true, verfijn: true, stap: Math.max(1, w.stap), rol: w.rol || "im" });
+  bewaar(KEYS.WIZARD_KEY, { ...w, volledig: true, verfijn: true, stap: 3, rol: w.rol || "im" }); // 3 = het scherm Classificatie
   location.href = "index.html";
 }
 
