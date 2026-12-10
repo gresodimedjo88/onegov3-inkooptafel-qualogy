@@ -172,3 +172,26 @@ pre.code { background: #1E1E1E; color: #E6E6E6; padding: 16px; overflow-x: auto;
   .rollen, .twee, .toets-kolommen { grid-template-columns: 1fr; }
   .niveaus { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Indeling zoals de procesflow: per stap Input / Wat gebeurt er / Output / Waarom, blokken op één scherm. */
+.ioww { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; background: var(--rand); border: 1px solid var(--rand); margin-top: 4px; }
+.ioww > div { background: var(--grijs); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.4; }
+.ioww strong { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--blauw); }
+.blok { display: flex; flex-direction: column; gap: 16px; padding-top: 20px; border-top: 2px solid var(--grijs); scroll-margin-top: 16px; }
+.blok h2 { color: var(--blauw); }
+.blok h3 { margin: 4px 0 0; font-size: 18px; }
+details.ingeklapt { border: 1px dashed var(--rand); background: #fff; }
+details.ingeklapt > summary { cursor: pointer; padding: 10px 14px; font-size: 15px; color: var(--tekst2); }
+.ingeklapt-inhoud { display: flex; flex-direction: column; gap: 16px; padding: 4px 14px 14px; }
+.vlaggen-paneel { background: var(--lichtblauw); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.vlaggen { display: flex; flex-wrap: wrap; gap: 6px; }
+.vlag { font-size: 13px; font-family: Consolas, 'Courier New', monospace; padding: 2px 8px; border: 1px solid; background: #fff; }
+.vlag.ja { border-color: var(--groen); color: var(--groen); }
+.vlag.nee { border-color: var(--rand); color: var(--tekst2); }
+.vlag.onbekend { border-color: var(--geel); background: var(--geelzacht); color: #000; }
+.vlag.stil { text-decoration: line-through; opacity: .6; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; background: var(--grijs); padding: 12px 14px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 700; }
+.filters select { font: inherit; font-weight: 400; font-size: 15px; padding: 6px 8px; max-width: 280px; }
+.sovtag { flex: none; font-size: 11px; font-weight: 700; padding: 2px 6px; border: 1px solid var(--blauw); color: var(--blauw); }
+@media (max-width: 720px) { .ioww { grid-template-columns: 1fr 1fr; } }

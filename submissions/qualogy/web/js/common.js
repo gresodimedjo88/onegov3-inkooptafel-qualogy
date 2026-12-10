@@ -66,8 +66,17 @@ export const KEYS = { WIZARD_KEY, TOETS_KEY };
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
            caseKey: c.key, seal: c.seal, kort: { ...c.kort }, scope: { ...c.scope }, volledig: false,
-           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {} };
+           dacc: {}, sealMotivering: "", sovMin: {}, sovMotivering: {}, inschrijving: {}, besluiten: {}, functioneel: {}, filter: {} };
 }
+
+// De functionele behoefte (procesflow 0.3: 1.2, 1.3, 2.2 en 5.2). Vrije tekst: komt bovenaan het pakket,
+// maar stuurt geen eisen of conflicten aan. Geen OpenFisca, geen taalmodel.
+export const FUNCTIONEEL = [
+  { id: "F-01", key: "probleem", nr: "1.2", label: "Welk probleem lossen we op, en voor wie?", titel: "Probleem en doelgroep" },
+  { id: "F-02", key: "doelen", nr: "1.3", label: "Welke doelen moet de oplossing halen?", titel: "Doelen" },
+  { id: "F-03", key: "functies", nr: "2.2", label: "Wat moet de oplossing kunnen?", titel: "Functies" },
+  { id: "F-04", key: "overstap", nr: "5.2", label: "Hoe snel willen we kunnen overstappen, en wat moet mee?", titel: "Overstap en exit" },
+];
 
 export async function wizardStaat() {
   const c = await inhoud();
@@ -317,10 +326,68 @@ export function mailto(onderwerp, tekst) {
 }
 
 // Het PvE-fragment als Markdown.
+// Het eisenpakket in de volgorde van de procesflow (stap 3): functioneel, conflicten, SEAL-eisen per SOV,
+// wettelijke eisen, overige knock-out-eisen, gunningscriteria, nog te bepalen, vervallen. Gebruikt door het
+// scherm, het document, de Markdown en het beslisspoor, zodat ze altijd hetzelfde tonen.
+export function pakket(c, s, res, g) {
+  const wet = g.in.filter((x) => x.eis.laag === "wet");
+  const rest = g.in.filter((x) => x.eis.laag !== "wet");
+  return {
+    functioneel: FUNCTIONEEL.filter((f) => ((s.functioneel || {})[f.key] || "").trim()).map((f) => ({ ...f, tekst: s.functioneel[f.key].trim() })),
+    conflicten: conflictenVan(c, res),
+    sov: sovEisen(c, res),
+    wet, knockout: rest.filter((x) => x.eis.type === "eis"), gunning: rest.filter((x) => x.eis.type !== "eis"),
+    open: g.open, uit: g.uit,
+  };
+}
+
+export function caseNaam(c, s) { return (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop"; }
+
+// Het beslisspoor als JSON: alles wat de tool weet en besloot, herleidbaar naar de OpenFisca-variabelen.
+export function beslisspoor(c, s, res, g, toets) {
+  const p = pakket(c, s, res, g);
+  const eis = (status) => (x) => ({ id: x.eis.id, titel: x.eis.title, soort: x.eis.type, laag: x.eis.laag, sov: x.eis.sov,
+    status, reden: x.reden || null, uitleg: uitleg(c, res, x.eis, status, x.reden), bron: x.eis.source_name, artikel: x.eis.article || null,
+    url: x.eis.source_url || null, variabele: x.eis.var });
+  return {
+    meta: { tool: "Inkooptafel", case: caseNaam(c, s), periode: c.periode, gemaakt: new Date().toISOString(),
+      voorbehoud: "Advies aan de inkoper, geen juridische conclusie. Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist." },
+    functioneel: p.functioneel.map(({ id, nr, titel, tekst }) => ({ id, vraag: nr, titel, tekst })),
+    antwoorden: c.vragen.map((q) => ({ vraag: q.key, herkomst: q.herkomst, tekst: q.label, antwoord: s.scope[q.key] ?? "onbekend",
+      doet_ertoe: !!res[q.relevant], variabele: q.key })),
+    classificatie: { bron: s.volledig && toets ? "volledige toets" : "korte vragen", invoer: s.volledig && toets ? toets.invoer : s.kort,
+      uitkomst: { proceskritikaliteit: res.proceskritikaliteit, beschikbaarheid: res.beschikbaarheid, integriteit: res.integriteit,
+        vertrouwelijkheid: res.vertrouwelijkheid } },
+    seal: {
+      routes: { toets: { niveau: res.seal_route_toets, k: res.toets_k, d: res.toets_d, variabele: "seal_route_toets" },
+        dacc: { niveau: res.seal_route_dacc, k: res.dacc_k, d: res.dacc_d, gekozen_door_inkoper: !!(s.dacc?.k || s.dacc?.d), variabele: "seal_route_dacc" } },
+      voorstel: res.seal_voorstel, voorstel_route: res.seal_voorstel_route, verschil: res.seal_routes_verschil,
+      vastgelegd: s.seal || null, gebruikt: res.seal_gebruikt, herkomst: res.seal_herkomst,
+      motivering: res.seal_motivering_nodig ? (s.sealMotivering || null) : undefined,
+      minimum_per_sov: Object.keys(c.doelen).map((k) => ({ sov: "SOV-" + k, doel: c.doelen[k], standaard: res["seal_sov_" + k + "_standaard"],
+        minimum: res["seal_sov_" + k], vastgelegd: (s.sovMin || {})[k] ?? null, motivering: (s.sovMotivering || {})[k] || null,
+        knockout: res["sov_" + k + "_knockout"], weging: res["sov_" + k + "_weging"] })),
+    },
+    kaders: c.wetten.map((w) => ({ id: w.id, titel: w.titel, wet: w.wet_naam, artikel: w.artikel, status: res[w.var], reden: res[w.var + "_reden"] || null, variabele: w.var })),
+    conflicten: [
+      ...p.conflicten.geraakt.map((k) => ({ id: k.id, titel: k.titel, status: "geraakt", type: k.type, artikel: k.artikel, oplossen: k.oplossen,
+        besluit: (s.besluiten || {})[k.id] || null, variabele: k.var })),
+      ...p.conflicten.mogelijk.map(({ conflict: k, reden }) => ({ id: k.id, titel: k.titel, status: "mogelijk", type: k.type, open_vraag: reden, variabele: k.var })),
+    ],
+    blokkerend: res.conflict_blokkeert,
+    sov_eisen: p.sov.map((x) => ({ sov: "SOV-" + x.k, knockout: x.knockout, titel: x.titel || null, tekst: x.tekst })),
+    gunning_score: { ...c.seal_routes.sov_eisen.gunning, wegingen: Object.fromEntries(Object.keys(c.doelen).map((k) => ["SOV-" + k, res["sov_" + k + "_weging"]])) },
+    eisen: [...g.in.map(eis("opgenomen")), ...g.open.map(eis("open")), ...g.uit.map(eis("weggelaten"))],
+  };
+}
+
 export function markdown(c, s, res, g) {
-  const caseNaam = (c.cases.find((x) => x.key === s.caseKey) || {}).name || "Mijn inkoop";
-  const L = ["# PvE-fragment digitale autonomie · " + caseNaam, "", ...sealRegels(c, s, res)];
-  const kf = conflictenVan(c, res);
+  const p = pakket(c, s, res, g);
+  const L = ["# PvE-fragment digitale autonomie · " + caseNaam(c, s), "", ...sealRegels(c, s, res)];
+  if (p.functioneel.length) {
+    L.push("", "## Functionele eisen (" + p.functioneel.length + ")", ...p.functioneel.map((f) => "- **" + f.id + " " + f.titel + "**: " + f.tekst));
+  }
+  const kf = p.conflicten;
   L.push("", "## Conflicten en besluiten (" + kf.geraakt.length + ")");
   if (res.conflict_blokkeert) L.push("", "**Let op: een blokkerend conflict. Zo kan de inkoop niet door.**");
   for (const k of kf.geraakt) {
@@ -336,20 +403,21 @@ export function markdown(c, s, res, g) {
   for (const w of c.wetten) {
     L.push("- **" + w.titel + "** (" + mdLink(w.wet_naam, w.url) + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));
   }
-  const ko = g.in.filter((x) => x.eis.type === "eis"), gun = g.in.filter((x) => x.eis.type !== "eis");
+  const ko = p.knockout, gun = p.gunning;
   const regel = (x) => "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
     (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "") + (x.eis.gedekt_door ? "\n  Al geregeld in: " + x.eis.gedekt_door : "");
   const sov = sovEisen(c, res), gs = c.seal_routes.sov_eisen.gunning;
   L.push("", "## SEAL-eisen per SOV (knock-out) (" + sov.filter((x) => x.knockout).length + ")",
     ...sov.map((x) => x.knockout ? "- **" + x.titel + "**. " + x.tekst + "\n  Toetsing: " + x.toetsing : "- " + x.tekst));
-  L.push("", "## 1. Eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
-  L.push("", "## 2. Gunningscriteria (" + (gun.length + 1) + ")",
+  L.push("", "## Wettelijke eisen (ondergrens) (" + p.wet.length + ")", ...p.wet.map(regel));
+  L.push("", "## Overige eisen (knock-out) (" + ko.length + ")", ...ko.map(regel));
+  L.push("", "## Gunningscriteria (" + (gun.length + 1) + ")",
     "- **" + gs.titel + "**. " + gs.tekst + " Weging: " + wegingen(c) + ".\n  Toetsing: " + gs.toetsing, ...gun.map(regel));
-  L.push("", "## 3. Nog te beantwoorden (" + g.open.length + ")",
+  L.push("", "## Nog te bepalen (" + g.open.length + ")",
     ...g.open.map((x) => "- " + x.eis.title + ": " + vraag(c, x.reden).label));
-  L.push("", "## 4. Verantwoording weggelaten eisen (" + g.uit.length + ")",
+  L.push("", "## Vervallen eisen, met reden (" + g.uit.length + ")",
     ...g.uit.map((x) => "- **" + x.eis.title + "**: " + uitleg(c, res, x.eis, "weggelaten", x.reden)));
-  L.push("", "## 5. Controles op de eisenset (aanbestedingsrecht)",
+  L.push("", "## Controles op de eisenset (aanbestedingsrecht)",
     ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bronMd(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
   return L.join("\n");
