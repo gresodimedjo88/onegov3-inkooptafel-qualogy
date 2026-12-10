@@ -114,7 +114,7 @@ export function uitvoerVariabelen(c) {
           ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
 }
 
-// Stap 2c: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
+// Stap 2b: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
 export function conflictenVan(c, res) {
   const geraakt = c.conflicten.filter((k) => res[k.var] === "geraakt");
   const mogelijk = c.conflicten.filter((k) => res[k.var] === "mogelijk").map((k) => ({ conflict: k, reden: res[k.var + "_reden"] }));
@@ -189,7 +189,7 @@ export function wetUitleg(c, res, w) {
 
 export function niveauNaam(c, n) { return n === 0 ? "Geen minimum (SEAL-0)" : (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
 
-// Stap 2b: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
+// Stap 3: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
 export function sovEis(c, res, k) {
   const n = res["seal_sov_" + k];
   const vul = (t) => t.replaceAll("{k}", k).replaceAll("{naam}", c.doelen[k]).replaceAll("{n}", n)
