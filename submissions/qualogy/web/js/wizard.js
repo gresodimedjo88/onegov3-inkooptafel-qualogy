@@ -721,7 +721,7 @@ function pakketSecties(p) {
   const kf = p.conflicten.geraakt.filter((k) => !f.conflicttype || k.type === f.conflicttype);
   const score = soortZonder("gunning") && !f.bron && !f.sov;
   return [
-    { id: "blok-3f", titel: "Functionele eisen", items: p.functioneel, aantal: p.functioneel.length },
+    { id: "blok-3f", titel: "Functionele behoeften", items: p.functioneel, aantal: p.functioneel.length },
     { id: "blok-3s", titel: "SEAL-eisen per SOV", items: sov, aantal: sov.filter((x) => x.knockout).length },
     { id: "blok-3w", titel: "Wettelijke eisen", items: p.wet.filter(filterEis) },
     { id: "blok-3k", titel: "Overige eisen (knock-out)", items: p.knockout.filter(filterEis) },
