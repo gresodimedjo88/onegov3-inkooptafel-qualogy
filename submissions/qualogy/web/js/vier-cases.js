@@ -1,5 +1,6 @@
 // Vier cases naast elkaar: één OpenFisca-berekening met vier inkopen.
-import { bereken, bron, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen, WET_STATUS, wetUitleg } from "./common.js";
+import { bereken, bron, CONFLICT_TYPE, conflictOpen, fout, h, inhoud, kopSchermen, niveauNaam, uitleg, uitvoerVariabelen, WET_STATUS,
+         wetUitleg } from "./common.js";
 import { caseInvoer } from "./vier-cases-invoer.js";
 
 const c = await inhoud();
@@ -66,6 +67,21 @@ function render() {
         return h("td", {}, h("span", { class: "cel " + cls, style: "display:block;padding:8px;text-align:center" }, tekst),
           h("span", { class: "meta" }, wetUitleg(c, res[x.key], w)));
       }))))));
+  const KSTATUS = { geraakt: ["out", "Conflict"], mogelijk: ["open", "Mogelijk"], niet: ["", "–"] };
+  const relevantK = c.conflicten.filter((k) => c.cases.some((x) => res[x.key][k.var] !== "niet"));
+  const conflictTabel = h("div", { class: "raster" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, "Conflict"), c.cases.map((x) => h("th", {}, x.label)))),
+    h("tbody", {}, relevantK.map((k) => h("tr", {},
+      h("th", {}, k.id + " " + k.titel, h("span", { class: "meta" }, CONFLICT_TYPE[k.type][0] + " · " + k.botst)),
+      c.cases.map((x) => {
+        const st = res[x.key][k.var], [cls, tekst] = KSTATUS[st];
+        return h("td", {}, h("span", { class: "cel " + cls, style: "display:block;padding:8px;text-align:center" }, tekst),
+          st === "mogelijk" && h("span", { class: "meta" }, conflictOpen(c, res[x.key][k.var + "_reden"])));
+      }))),
+      h("tr", {}, h("th", {}, "Totaal"), c.cases.map((x) => {
+        const n = (st) => c.conflicten.filter((k) => res[x.key][k.var] === st).length;
+        return h("td", {}, h("strong", {}, n("geraakt") + " conflicten"), h("span", { class: "meta" }, n("mogelijk") + " mogelijk"));
+      })))));
   const praktijk = h("section", { style: "display:flex;flex-direction:column;gap:12px" },
     h("h2", {}, "Getoetst aan de praktijk: HenT Amsterdam (TN-534511)"),
     h("p", {}, "Wat vroeg de gepubliceerde aanbesteding, en wat stelt de tool voor?"),
@@ -76,6 +92,8 @@ function render() {
   main.replaceChildren(kop, h("div", { class: "raster" }, h("table", {}, thead, h("tbody", {}, rijen, totaal))), detail,
     h("h2", {}, "Wettelijk kader per case"),
     h("p", {}, "OpenFisca toetst per wet of hij geldt. Een eis die uit een wet volgt, neemt die uitkomst over, op elk SEAL-niveau."), wettelijk,
+    h("h2", {}, "Conflicten per case"),
+    h("p", {}, "OpenFisca toetst de conflictregels (stap 2c) tegen dezelfde antwoorden. De tool meldt het conflict; de inkoper besluit."), conflictTabel,
     h("h2", {}, "SEAL per doel, na de regels"), profiel, praktijk);
 }
 

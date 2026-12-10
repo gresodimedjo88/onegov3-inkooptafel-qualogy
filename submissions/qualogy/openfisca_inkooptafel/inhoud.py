@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import yaml
 
-from . import afgeleid, bronnen, feiten, soevereiniteit, toets, wetten
+from . import afgeleid, bronnen, conflicten, feiten, soevereiniteit, toets, wetten
 
 NIVEAUS = {1: "Basis", 2: "Gemiddeld", 3: "Hoog", 4: "Maximaal"}
 NIVEAU_UITLEG = {1: "EU-recht geldt op papier", 2: "EU-recht is afdwingbaar",
@@ -51,6 +51,23 @@ def _wet(w: dict, tbs) -> dict:
         "voorwaarden": {k: [_waarde(k, x) for x in (v if isinstance(v, list) else [v])]
                         for k, v in w["voorwaarden"].items()},
         "eisen": w["eisen"], "in_werking_vanaf": vanaf,
+    }
+
+
+PATROON = {"verbod": "Verbod", "keuze_tegen_eis": "Keuze tegen eis", "wet_tegen_wet": "Wet tegen wet",
+           "eis_tegen_aanbestedingsrecht": "Eis tegen aanbestedingsrecht", "eis_tegen_markt": "Eis tegen markt"}
+
+
+def _conflict(r: dict) -> dict:
+    vragen = {q["key"]: q for q in bronnen.vragen()}
+    keys = conflicten.vragen_in(r["als"])
+    return {
+        **{k: r.get(k) for k in ("id", "titel", "type", "patroon", "botst", "artikel", "melding", "mag", "oplossen",
+                                 "zekerheid", "spanningsas", "herkomst")},
+        "var": bronnen.conflict_variabele(r["id"]), "patroon_naam": PATROON[r["patroon"]],
+        "bronnen": [{"id": b, **{k: v for k, v in _bron(b).items() if k != "source"}} for b in r["bronnen"]],
+        "vragen": keys, "vraagnummers": list(dict.fromkeys(n for k in keys for n in vragen[k].get("herkomst", []))),
+        "eisen": conflicten.eisen_in(r),
     }
 
 
@@ -172,6 +189,9 @@ def bouw(tbs) -> dict:
                              for e in bronnen.eisen_met(reform["wijzigingen"]) if e["id"] in gewijzigd],
                    "yaml": (bronnen.PACKAGE / "reforms" / "eigen_beleid.yaml").read_text("utf-8")},
         "wetten": [_wet(w, tbs) for w in bronnen.wetten()],
+        # Stap 2c: de conflictregels die meedoen met de geladen bibliotheek, en wat (nog) niet meedoet.
+        "conflicten": [_conflict(r) for r in conflicten.actieve(bronnen.eisen())],
+        "conflicten_niet_opgenomen": bronnen.conflicten_niet_opgenomen(),
         "data_act": {"max_opzegtermijn_maanden": int(da.max_opzegtermijn_maanden),
                      "max_overgangsperiode_dagen": int(da.max_overgangsperiode_dagen), "overstapkosten_tot": "2027-01-12"},
         "beleid": {"jaren": ["2025", PERIODE],

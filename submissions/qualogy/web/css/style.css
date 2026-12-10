@@ -99,6 +99,10 @@ legend { font-weight: 700; font-size: 16px; padding: 0; margin-bottom: 8px; }
 .badge.eis { background: var(--rood); color: #fff; } .badge.gunning { background: var(--link); color: #fff; }
 .badge.wet { background: var(--blauw); color: #fff; } .badge.geldt { background: var(--groen); color: #fff; }
 .badge.todo, .badge.onderbouw { background: var(--geel); color: #000; } .badge.niet { background: #E6E6E6; color: #000; }
+.badge.conflict-blokkerend { background: #000; color: #fff; } .badge.conflict-voorwaardelijk { background: var(--rood); color: #fff; }
+.badge.conflict-afweging { background: var(--geel); color: #000; }
+.besluit-veld { display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.besluit-veld input, .besluit-veld textarea { font: inherit; font-size: 16px; padding: 8px; border: 1px solid #999; }
 .chev { color: var(--link); }
 .item .body { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; }
 .item .meta { color: var(--tekst2); }

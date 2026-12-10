@@ -131,6 +131,18 @@ questions:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}
 
+  - key: ai_gebruik
+    short: AI-gebruik
+    section: Het gebruik
+    label: Waarvoor wordt de AI gebruikt?
+    help: "Bepaalt of de AI Act een toepassing verbiedt of als hoog risico ziet (conflictregels C01 tot C06)."
+    herkomst: ["2.6b"]
+    options:
+      - {value: ondersteunend, label: "Ondersteunend (zoeken, samenvatten, vertalen)"}
+      - {value: beslissingen_over_burgers, label: Beslissingen over burgers}
+      - {value: biometrie, label: Biometrie (herkennen of indelen van personen)}
+      - {value: scoren_of_emotieherkenning, label: Sociale scoring of emotieherkenning}
+
   # --- Koppelingen -------------------------------------------------------------
   - key: koppelingen
     short: Koppelingen
@@ -180,6 +192,17 @@ questions:
     section: De gegevens
     label: Gaat het om medische gegevens van een zorgaanbieder (medisch dossier)?
     herkomst: ["3.1"]
+    options:
+      - {value: true, label: "Ja"}
+      - {value: false, label: "Nee"}
+
+  - key: archiefbescheiden
+    short: Archiefbescheiden
+    section: De gegevens
+    label: Worden er dossiers of documenten in vastgelegd die bewaard of overgebracht moeten worden?
+    help: "Archiefbescheiden volgens de Archiefwet. Twijfel je? Vraag het je archiefbeheerder of DIV."
+    herkomst: ["4.5"]
+    unknown: true
     options:
       - {value: true, label: "Ja"}
       - {value: false, label: "Nee"}

@@ -1,5 +1,6 @@
 // De wizard voor de inkoper (en de informatiemanager). Alle uitkomsten komen van OpenFisca.
-import { afgeleid, bereken, bewaar, bron, caseStaat, datum, details, download, fout, groepeer, h, inhoud, KEYS, mailto, markdown,
+import { afgeleid, bereken, besluitTekst, bewaar, bron, caseStaat, CONFLICT_TYPE, conflictenVan, conflictOpen, conflictVraag, datum, details,
+         download, fout, groepeer, h, inhoud, KEYS, mailto, markdown,
          niveauNaam, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wetUitleg, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
@@ -45,7 +46,7 @@ const KORT = [
   { key: "v", label: "Hoe vertrouwelijk zijn de gegevens?",
     opties: [["openbaar", "Openbaar"], ["vertrouwelijk", "Vertrouwelijk"], ["geheim", "Geheim"], ["niet_ingevuld", "Weet ik niet"]] },
 ];
-const EISTABS = [["open", "Te doen"], ["in", "Waarom wel: in je bestek"], ["out", "Waarom niet: niet nodig"]];
+const EISTABS = [["conflict", "Conflicten"], ["open", "Te doen"], ["in", "Waarom wel: in je bestek"], ["out", "Waarom niet: niet nodig"]];
 
 async function herbereken() {
   const nr = ++teller;
@@ -75,7 +76,11 @@ function pil(gekozen, waarde, label, kies) {
   return h("button", { type: "button", class: "pil", role: "radio", "aria-checked": String(gekozen === waarde), onclick: kies }, label);
 }
 
-function eisTab(g) { return s.tab || (g.open.length ? "open" : "in"); }
+// Zonder gekozen tab: eerst de conflicten (bovenaan, zoals in de procesflow), dan wat nog te doen is.
+function eisTab(g) {
+  if (s.tab) return s.tab;
+  return res && conflictenVan(c, res).geraakt.length ? "conflict" : g.open.length ? "open" : "in";
+}
 
 function kortToets() {
   if (!res) return "";
@@ -93,7 +98,8 @@ function samenvatting(f, g) {
   if (!res) return "";
   if (f.nr === 1) return (s.volledig && toetsStaat() ? "Volledige toets · " : "") + kortToets();
   if (f.nr === 2) return niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " · aanname" : "");
-  return g.in.length + " wel · " + g.uit.length + " niet · " + g.open.length + " te doen";
+  const k = conflictenVan(c, res).geraakt.length;
+  return g.in.length + " wel · " + g.uit.length + " niet · " + g.open.length + " te doen" + (k ? " · " + k + " conflicten" : "");
 }
 
 function subItem(label, actief, kies, aantal) {
@@ -109,7 +115,7 @@ function subnav(f, g) {
   }
   if (f.nr === 3) {
     const tab = g ? eisTab(g) : null;
-    const aantal = { open: g?.open.length, in: g?.in.length, out: g?.uit.length };
+    const aantal = { conflict: res ? conflictenVan(c, res).geraakt.length : undefined, open: g?.open.length, in: g?.in.length, out: g?.uit.length };
     return h("ol", { class: "sub" },
       EISTABS.map(([id, label]) => subItem(label, s.stap === S.EISEN && tab === id, () => ga({ stap: S.EISEN, tab: id }), aantal[id])),
       subItem("Export", s.stap === S.EXPORT, () => ga({ stap: S.EXPORT })));
@@ -320,7 +326,10 @@ function eisen() {
   const intro = { open: "Beantwoord deze vragen eerst: de tool gokt niet.",
     in: "Deze eisen en gunningscriteria zet je in je bestek. Bij elke eis staat waarom hij erin hoort; klik voor tekst en bron.",
     out: "Deze eisen laat je weg. Bij elke eis staat waarom niet; met die reden kun je de keuze verdedigen." };
-  const aantal = { open: g.open.length, in: g.in.length, out: g.uit.length };
+  const kf = conflictenVan(c, res);
+  if (kf.geraakt.length) zin += " " + een(kf.geraakt.length, "conflict vraagt", "conflicten vragen") + " om een besluit.";
+  intro.conflict = "Hier botsen behoefte, wet en eisen. De tool meldt het conflict, maar beslist niets: jij past de behoefte aan of legt een besluit vast.";
+  const aantal = { conflict: kf.geraakt.length, open: g.open.length, in: g.in.length, out: g.uit.length };
   const waarom = { open: "Waarom nog open: ", in: "Waarom wel: ", out: "Waarom niet: " }[tab];
   const kaarten = lijst.map(({ eis, reden }) => {
     const open = s.open === eis.id;
@@ -349,7 +358,66 @@ function eisen() {
       h("button", { type: "button", class: "tab", role: "tab", "aria-selected": String(tab === id), onclick: () => zet({ tab: id, open: null }, false) },
         label + " (" + aantal[id] + ")"))),
     h("p", { class: "hulp" }, intro[tab]),
-    h("div", { class: "lijst", role: "tabpanel" }, kaarten.length ? kaarten : h("p", {}, "Niets te doen. Alles is beantwoord.")));
+    tab === "conflict" ? conflictLijst(kf)
+      : h("div", { class: "lijst", role: "tabpanel" }, kaarten.length ? kaarten : h("p", {}, "Niets te doen. Alles is beantwoord.")));
+}
+
+// Stap 2c in beeld: de geraakte conflicten met een besluitveld, en de conflicten die nog kunnen ontstaan.
+function besluit(k) {
+  const b = (s.besluiten || {})[k.id] || {};
+  const zetB = (patch) => zet({ besluiten: { ...(s.besluiten || {}), [k.id]: { ...b, ...patch } } }, false);
+  const naarBehoefte = k.vragen.length && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
+    onclick: () => ga(naarVraag(k.vragen[0])) }, "Pas de behoefte aan");
+  if (k.type === "blokkerend") return [h("span", { class: "waarschuwing" }, CONFLICT_TYPE.blokkerend[1]), naarBehoefte];
+  const keuzes = k.type === "voorwaardelijk" ? [["accepteren", "Accepteren: de extra eisen blijven staan"], ["verkleinen", "De behoefte verkleinen"]]
+    : [["besluit", "Besluit van " + k.oplossen + " vastleggen"]];
+  const veld = (label, key, area) => h("label", { class: "besluit-veld" }, h("span", {}, label),
+    h(area ? "textarea" : "input", { value: area ? null : (b[key] || ""), rows: area ? 2 : null,
+      onchange: (e) => zetB({ [key]: e.target.value }) }, area ? (b[key] || "") : null));
+  return [
+    h("div", { class: "pillen", role: "radiogroup", "aria-label": "Besluit bij " + k.id },
+      keuzes.map(([w, label]) => pil(b.keuze, w, label, () => zetB({ keuze: w })))),
+    b.keuze === "verkleinen" && naarBehoefte,
+    b.keuze && veld("Naam", "naam"), b.keuze && veld("Motivering", "motivering", true),
+    h("span", { class: "meta" }, h("strong", {}, "Stand: "), besluitTekst(k, b)),
+  ];
+}
+
+function conflictLijst(kf) {
+  const kaart = (k) => {
+    const open = s.open === k.id;
+    const b = (s.besluiten || {})[k.id];
+    const klaar = k.type !== "blokkerend" && b && b.naam && b.motivering;
+    return h("div", { class: "item" },
+      h("button", { type: "button", "aria-expanded": String(open), onclick: () => zet({ open: open ? null : k.id }, false) },
+        h("span", { class: "badge conflict-" + k.type }, CONFLICT_TYPE[k.type][0]), h("strong", {}, k.id + " " + k.titel),
+        klaar && h("span", { class: "badge eis" }, "Besluit"), h("span", { class: "chev", "aria-hidden": "true" }, open ? "▲" : "▼")),
+      h("div", { class: "body" },
+        h("span", { class: "waarom" }, h("strong", {}, k.botst + ": "), k.melding),
+        open && h("span", { class: "meta" }, h("strong", {}, "Artikel: "), k.artikel, " · ", h("strong", {}, "Bron: "),
+          k.bronnen.map((x) => x.source_name).join(", ")),
+        open && h("span", { class: "meta" }, h("strong", {}, "Vraag: "), k.vraagnummers.join(", ") || "–",
+          k.eisen.length ? [" · ", h("strong", {}, "Eisen: "), k.eisen.join(", ")] : "", " · ", h("strong", {}, "Zekerheid: "), k.zekerheid),
+        h("span", { class: "meta" }, h("strong", {}, "Wat je mag doen: "), k.mag, " ", h("strong", {}, "Oplossen door: "), k.oplossen + "."),
+        open ? besluit(k) : h("span", { class: "meta" }, h("strong", {}, "Stand: "), besluitTekst(k, b))));
+  };
+  const mogelijk = kf.mogelijk.map(({ conflict: k, reden }) => {
+    const key = conflictVraag(c, reden);
+    return h("div", { class: "item" },
+      h("div", { class: "body" },
+        h("span", {}, h("span", { class: "badge todo" }, "Mogelijk"), " ", h("strong", {}, k.id + " " + k.titel),
+          " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ")"),
+        h("span", { class: "waarom open" }, conflictOpen(c, reden)),
+        h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
+          onclick: () => key ? ga(naarVraag(key)) : zet({ tab: "open", open: null }, false) }, key ? "Beantwoord nu" : "Naar te doen")));
+  });
+  return h("div", { role: "tabpanel", style: "display:flex;flex-direction:column;gap:16px" },
+    res.conflict_blokkeert && h("div", { class: "fout", role: "alert" },
+      "Een blokkerend conflict: zo kan de inkoop niet door. Pas de behoefte aan of stop de inkoop."),
+    h("div", { class: "lijst" }, kf.geraakt.length ? kf.geraakt.map(kaart) : h("p", {}, "Geen conflicten bij je antwoorden.")),
+    mogelijk.length > 0 && h("h2", {}, "Mogelijk, hangt af van een open vraag (" + mogelijk.length + ")"),
+    mogelijk.length > 0 && h("div", { class: "lijst" }, mogelijk),
+    h("p", { class: "hulp" }, "Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist."));
 }
 
 function document_(g) {
@@ -362,6 +430,9 @@ function document_(g) {
     h("strong", { class: "titel" }, "PvE-fragment digitale autonomie · " + caseNaam),
     h("span", {}, "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: navragen bij de informatiemanager)" : "") +
       (afw.length ? "; per doel: " + afw.map((k) => c.doelen[k] + " " + niveauNaam(c, res["seal_sov_" + k])).join(", ") : "")),
+    h("span", {}, "Conflicten en besluiten: " + conflictenVan(c, res).geraakt.length),
+    h("ul", {}, conflictenVan(c, res).geraakt.map((k) => h("li", {}, h("strong", {}, k.id + " " + k.titel),
+      " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + "). " + besluitTekst(k, (s.besluiten || {})[k.id])))),
     h("span", {}, "Wettelijk kader"), h("ul", {}, c.wetten.map((w) => h("li", {}, h("strong", {}, w.titel),
       " (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w)))),
     h("span", {}, "1. Eisen (knock-out): " + ko.length), h("ul", {}, ko.map(eisRegel)),
@@ -385,6 +456,8 @@ function exportScherm() {
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
       stapnr(S.EXPORT, "Export"), h("h1", {}, "Klaar voor je bestek"),
       h("p", { style: "font-size:17px" }, "Het document bevat je eisen en gunningscriteria met bron, de open vragen, en de verantwoording van wat je hebt weggelaten.")),
+    res.conflict_blokkeert && h("div", { class: "fout", role: "alert" },
+      "Een blokkerend conflict: zo kan de inkoop niet door. Het document vermeldt dit; pas eerst de behoefte aan."),
     document_(g),
     h("div", { class: "knoppen" },
       h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download Markdown (.md)"),
@@ -408,7 +481,7 @@ function navigatie() {
     [S.SEAL]: "Bekijk je eisen ›", [S.EISEN]: "Naar export ›" }[s.stap];
   return h("div", { class: "nav" },
     h("button", { type: "button", class: "knop wit", onclick: terug }, "‹ Vorige"),
-    s.stap < N && h("button", { type: "button", class: "knop", onclick: verder }, label));
+    s.stap < N && !(s.stap === S.EISEN && res?.conflict_blokkeert) && h("button", { type: "button", class: "knop", onclick: verder }, label));
 }
 
 function voet() {

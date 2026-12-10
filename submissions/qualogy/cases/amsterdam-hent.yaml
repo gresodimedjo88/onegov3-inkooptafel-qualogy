@@ -24,9 +24,11 @@ scope:
   gedeeld_gebruik: false
   offline_gebruik: false
   ai: null              # innovatie inclusief AI: nog onbekend
+  ai_gebruik: null
   persoonsgegevens: true
   zeer_gevoelig: true
   zorg: false
+  archiefbescheiden: null  # 126 applicaties: per applicatie verschillend
   doorgifte_buiten_eer: false  # hosting in het eigen datacenter van de leverancier
   hoge_burgerimpact: true
   wettelijke_taak: true

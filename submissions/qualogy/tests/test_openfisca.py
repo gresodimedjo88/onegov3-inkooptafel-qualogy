@@ -14,7 +14,7 @@ import pytest
 from inkooptafel import advies, catalog, selectie
 from inkooptafel import toets as ref_toets
 from openfisca_core.simulation_builder import SimulationBuilder
-from openfisca_inkooptafel import CountryTaxBenefitSystem, afgeleid, bronnen, soevereiniteit
+from openfisca_inkooptafel import CountryTaxBenefitSystem, afgeleid, bronnen, conflicten, soevereiniteit
 from openfisca_inkooptafel.reforms.eigen_beleid import EigenBeleid
 from openfisca_inkooptafel.toets import B_KEUZES
 
@@ -242,8 +242,8 @@ def test_toets_bepaalt_b_en_i_hoog():
     assert sim.calculate("integriteit_hoog", P).decode_to_str().tolist() == ["ja", "nee", "onbekend"]
 
 
-def test_relevante_vraag_is_een_vraag_die_de_eisenset_kan_veranderen():
-    """vraag_<key>_relevant is waar precies als een ander antwoord op die vraag de uitkomst verandert."""
+def test_relevante_vraag_is_een_vraag_die_de_uitkomst_kan_veranderen():
+    """vraag_<key>_relevant is waar precies als een ander antwoord op die vraag de eisenset of de conflicten verandert."""
     opties = {q["key"]: [o["value"] for o in q["options"]] + ([None] if q.get("unknown") else []) for q in QUESTIONS}
     rng = random.Random(3)
     docs = [{"seal": rng.choice(["SEAL-1", "SEAL-2", "SEAL-3", "SEAL-4"]),
@@ -251,10 +251,17 @@ def test_relevante_vraag_is_een_vraag_die_de_eisenset_kan_veranderen():
              **({"profile": p} if (p := rng.choice(PROFIELEN)) else {})} for _ in range(60)]
     docs += [{"seal": "SEAL-2", "scope": {"leverancier_beheert_dienst": False}}, {"seal": "SEAL-3", "scope": {}}]
     sim = simuleer(docs)
+    # Elke variant (doc, vraag, antwoord) in één simulatie voor de conflicten.
+    varianten = [(i, key, w) for i in range(len(docs)) for key, waarden in opties.items() for w in waarden]
+    vsim = simuleer([{**docs[i], "scope": {**docs[i]["scope"], key: w}} for i, key, w in varianten])
+    regels = conflicten.actieve(bronnen.eisen())
+    conflict_uit = list(zip(*[vsim.calculate(bronnen.conflict_variabele(r["id"]), P).decode_to_str() for r in regels], strict=True))
+    per_variant = dict(zip(varianten, conflict_uit, strict=True))
     for key, waarden in opties.items():
         relevant = sim.calculate(f"vraag_{key}_relevant", P)
         for i, doc in enumerate(docs):
-            uitkomsten = {tuple(sorted((e, s) for e, (s, _) in referentie({**doc, "scope": {**doc["scope"], key: w}})[1].items()))
+            uitkomsten = {(tuple(sorted((e, s) for e, (s, _) in referentie({**doc, "scope": {**doc["scope"], key: w}})[1].items())),
+                           per_variant[(i, key, w)])
                           for w in waarden}
             assert bool(relevant[i]) == (len(uitkomsten) > 1), (key, doc)
 
@@ -262,7 +269,7 @@ def test_relevante_vraag_is_een_vraag_die_de_eisenset_kan_veranderen():
 def test_vragen_vallen_weg_als_de_leverancier_niets_beheert():
     sim = simuleer([{"seal": "SEAL-2", "scope": {"leverancier_beheert_dienst": False, "soort_inkoop": "licenties", "cloud": False}}])
     niet = {q["key"] for q in QUESTIONS if not sim.calculate(f"vraag_{q['key']}_relevant", P)[0]}
-    assert {"gedeeld_gebruik", "kritiek_proces", "onder_cbw", "kritieke_entiteit"} <= niet
+    assert {"gedeeld_gebruik", "kritiek_proces", "kritieke_entiteit"} <= niet
     assert "leverancier_beheert_dienst" not in niet
 
 

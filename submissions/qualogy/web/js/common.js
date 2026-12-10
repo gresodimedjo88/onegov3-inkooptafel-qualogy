@@ -93,7 +93,46 @@ export function uitvoerVariabelen(c) {
           ...c.eisen.flatMap((e) => [e.var, e.var + "_reden"]),
           ...c.waarschuwingen.map((w) => "waarschuwing_" + w.id),
           ...c.wetten.flatMap((w) => [w.var, w.var + "_reden"]), "data_act_overstapkosten_toegestaan",
-          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant)];
+          ...c.afgeleid.map((a) => a.key), ...c.vragen.map((q) => q.relevant),
+          ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
+}
+
+// Stap 2c: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
+export function conflictenVan(c, res) {
+  const geraakt = c.conflicten.filter((k) => res[k.var] === "geraakt");
+  const mogelijk = c.conflicten.filter((k) => res[k.var] === "mogelijk").map((k) => ({ conflict: k, reden: res[k.var + "_reden"] }));
+  return { geraakt, mogelijk };
+}
+
+export const CONFLICT_TYPE = {
+  blokkerend: ["Blokkerend", "Alleen de behoefte aanpassen of de inkoop stoppen. Er is geen knop om door te gaan."],
+  voorwaardelijk: ["Voorwaardelijk", "Accepteren met naam en motivering (de extra eisen blijven staan), of de behoefte verkleinen."],
+  afweging: ["Afweging", "Doorzetten naar wie het oplost. Tot er een besluit is, staat het conflict op “nog te bepalen”."],
+};
+
+// De vraag (key) achter een open voorwaarde van een conflict: "ai", "eis:X", "seal:3" of "een_van:a|b".
+export function conflictVraag(c, reden) {
+  if (reden.startsWith("eis:")) return null;
+  if (reden.startsWith("een_van:")) return reden.slice(8).split("|").find((k) => !k.includes(":")) || null;
+  return reden.includes(":") ? null : reden;
+}
+
+// Waarom een conflict nog maar mogelijk is (tekst; de status komt van OpenFisca).
+export function conflictOpen(c, reden) {
+  if (reden.startsWith("eis:")) {
+    const e = c.eisen.find((x) => x.id === reden.slice(4));
+    return "Hangt af van de eis “" + (e ? e.title : reden.slice(4)) + "”, die nog te doen is.";
+  }
+  const key = conflictVraag(c, reden);
+  return key ? "Hangt af van de vraag: “" + vraag(c, key).label + "”" : "Hangt af van een open vraag.";
+}
+
+// Het besluit bij een geraakt conflict, of wat er nog moet gebeuren.
+export function besluitTekst(k, b) {
+  if (k.type === "blokkerend") return "Blokkeert de inkoop: pas de behoefte aan of stop de inkoop.";
+  if (!b || !b.naam || !b.motivering) return "Nog te bepalen door " + k.oplossen + ".";
+  const keuze = { accepteren: "Geaccepteerd: de extra eisen blijven staan", verkleinen: "Behoefte verkleind", besluit: "Besluit" }[b.keuze] || "Besluit";
+  return keuze + " (" + b.naam + "): " + b.motivering;
 }
 
 // Splits de eisen naar status. Geeft {in, open, uit} met per eis {eis, reden}.
@@ -212,6 +251,18 @@ export function markdown(c, s, res, g) {
     "SEAL-niveau: " + niveauNaam(c, res.seal_gebruikt) + (res.seal_is_aanname ? " (aanname: niveau onbekend, navragen bij de informatiemanager)" : "")];
   const afw = Object.keys(c.doelen).filter((k) => res["seal_sov_" + k] !== res.seal_gebruikt);
   for (const k of afw) L.push("- SOV-" + k + " " + c.doelen[k] + ": " + niveauNaam(c, res["seal_sov_" + k]));
+  const kf = conflictenVan(c, res);
+  L.push("", "## Conflicten en besluiten (" + kf.geraakt.length + ")");
+  if (res.conflict_blokkeert) L.push("", "**Let op: een blokkerend conflict. Zo kan de inkoop niet door.**");
+  for (const k of kf.geraakt) {
+    L.push("- **" + k.id + " " + k.titel + "** (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ", " + k.botst + ", " + k.artikel +
+      "; vraag " + k.vraagnummers.join(", ") + "). " + k.melding + "\n  Mag: " + k.mag + " Oplossen door: " + k.oplossen +
+      ".\n  " + besluitTekst(k, (s.besluiten || {})[k.id]));
+  }
+  if (kf.mogelijk.length) {
+    L.push("", "Mogelijk, hangt af van een open vraag:", ...kf.mogelijk.map(({ conflict: k, reden }) => "- " + k.id + " " + k.titel + ": " + conflictOpen(c, reden)));
+  }
+  L.push("", "_Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist._");
   L.push("", "## Wettelijk kader");
   for (const w of c.wetten) {
     L.push("- **" + w.titel + "** (" + w.wet_naam + ", " + w.artikel + "): " + WET_STATUS[res[w.var]][0].toLowerCase() + ". " + wetUitleg(c, res, w));

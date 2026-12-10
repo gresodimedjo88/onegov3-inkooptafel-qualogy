@@ -57,6 +57,15 @@ def wetten() -> list[dict]:
     return _load(SUBMISSION / "wetten.yaml")["wetten"]
 
 
+@cache
+def conflicten() -> list[dict]:
+    return _load(SUBMISSION / "conflicten.yaml")["conflicten"]
+
+
+def conflicten_niet_opgenomen() -> list[dict]:
+    return _load(SUBMISSION / "conflicten.yaml").get("niet_opgenomen", [])
+
+
 def reform(name: str) -> dict:
     return _load(PACKAGE / "reforms" / f"{name}.yaml")
 
@@ -80,3 +89,7 @@ def eis_variabele(eis_id: str) -> str:
 
 def wet_variabele(wet_id: str) -> str:
     return "wet_" + naam(wet_id)
+
+
+def conflict_variabele(conflict_id: str) -> str:
+    return "conflict_" + naam(conflict_id)

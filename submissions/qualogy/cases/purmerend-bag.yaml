@@ -29,6 +29,7 @@ scope:
   persoonsgegevens: null # dossiers/accounts? bewust onbekend
   zeer_gevoelig: false
   zorg: false
+  archiefbescheiden: true  # BAG-brondocumenten (besluiten, vergunningen)
   doorgifte_buiten_eer: null  # staat niet in de aankondiging
   hoge_burgerimpact: false
   wettelijke_taak: true  # Wet BAG

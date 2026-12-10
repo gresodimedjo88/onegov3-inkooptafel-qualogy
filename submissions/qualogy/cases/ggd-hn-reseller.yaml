@@ -16,9 +16,11 @@ scope:
   gedeeld_gebruik: false
   offline_gebruik: false
   ai: null
+  ai_gebruik: null
   persoonsgegevens: null
   zeer_gevoelig: null
   zorg: false
+  archiefbescheiden: null  # hangt af van de software; staat niet in de aanvraag
   doorgifte_buiten_eer: false  # er gaan geen gegevens naar de reseller
   hoge_burgerimpact: false
   wettelijke_taak: false

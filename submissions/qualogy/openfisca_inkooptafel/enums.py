@@ -76,3 +76,11 @@ class EisStatus(Enum):
     opgenomen = "In je bestek"
     open = "Te doen: hangt af van een open vraag"
     weggelaten = "Niet nodig"
+
+
+class ConflictStatus(Enum):
+    """Of een conflictregel (conflicten.yaml) geraakt wordt. De engine meldt, een mens besluit."""
+
+    niet = "Geen conflict"
+    mogelijk = "Mogelijk: hangt af van een open vraag"
+    geraakt = "Conflict"
