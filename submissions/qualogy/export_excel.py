@@ -24,7 +24,7 @@ from inkooptafel import advies, catalog, selectie  # noqa: E402
 
 
 def met_toetsfeiten(doc: dict, hoog_vanaf: int = 4) -> dict:
-    """B hoog en I hoog uit het toetsprofiel, zoals openfisca_inkooptafel/afgeleid.py."""
+    """B hoog en I hoog uit het profiel van de case, zoals openfisca_inkooptafel/afgeleid.py."""
     prof = doc.get("profile") or {}
     scope = dict(doc["scope"])
     for feit, letter in (("beschikbaarheid_hoog", "B"), ("integriteit_hoog", "I")):

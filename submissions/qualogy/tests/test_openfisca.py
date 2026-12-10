@@ -1,4 +1,4 @@
-"""OpenFisca-model tegen de referentie-engines (tooling/inkooptafel: toets.py, advies.py, selectie.py).
+"""OpenFisca-model tegen de referentie-engines (tooling/inkooptafel: advies.py, selectie.py).
 
 Het OpenFisca-model is wat de wizard gebruikt; de referentie-engines lezen rules.yaml en
 requirements.yaml direct. Deze tests bewaken dat beide voor elke combinatie hetzelfde besluiten.
@@ -12,11 +12,9 @@ from pathlib import Path
 
 import pytest
 from inkooptafel import advies, catalog, selectie
-from inkooptafel import toets as ref_toets
 from openfisca_core.simulation_builder import SimulationBuilder
 from openfisca_inkooptafel import CountryTaxBenefitSystem, afgeleid, bronnen, conflicten, soevereiniteit
 from openfisca_inkooptafel.reforms.eigen_beleid import EigenBeleid
-from openfisca_inkooptafel.toets import B_KEUZES
 
 HERE = Path(__file__).resolve().parents[1]
 LIB = catalog.load_file("requirements", HERE / "requirements.yaml")
@@ -37,7 +35,7 @@ def feit(value) -> str:
 
 
 def invoer(doc: dict) -> dict:
-    """Een scope-document (cases/*.yaml) als OpenFisca-invoer, met de toetsuitkomst direct ingevuld."""
+    """Een scope-document (cases/*.yaml) als OpenFisca-invoer, met B, I, V en proceskritikaliteit uit het profiel direct ingevuld."""
     uit = {"seal_niveau": {P: int(doc["seal"].split("-")[1])}}
     uit |= {k: {P: feit(v)} for k, v in doc["scope"].items()}
     prof = doc.get("profile")
@@ -124,71 +122,6 @@ def test_alle_combinaties_gelijk_aan_referentie():
             assert (status[i], reden[i]) == (STATUS[verwacht], verwachte_reden), (eis["id"], doc)
 
 
-def _willekeurige_toets(rng: random.Random) -> dict:
-    t = bronnen.toets()["biv"]
-    a = {"object": "test", "level": "proces"}
-    pk = {}
-    if rng.random() < 0.5:
-        pk["formeel_kritiek"] = rng.random() < 0.3
-    for key, keuzes in bronnen.toets()["proceskritikaliteit"]["inputs"].items():
-        if key != "gemma" and rng.random() < 0.8:
-            pk[key] = rng.choice(keuzes)
-    if rng.random() < 0.4:
-        pk["oordeel"] = rng.choice(["kritiek", "kern", "ondersteunend", "onbekend"])
-    a["proceskritikaliteit"] = pk
-    a["beschikbaarheid"] = {q["id"]: rng.choice(list(q["choices"])) for q in t["beschikbaarheid"]["questions"]
-                            if rng.random() < 0.6}
-    a["integriteit"] = {q["id"]: rng.randint(1, 5) for q in t["integriteit"]["questions"] if rng.random() < 0.6}
-    a["vertrouwelijkheid"] = {q["id"]: rng.choice(["ja", "nee", "nee", "nee", "weet-ik-niet"])
-                              for q in t["vertrouwelijkheid"]["questions"] if rng.random() < 0.9}
-    return {"assessment": a}
-
-
-def toets_invoer(doc: dict) -> dict:
-    a = doc["assessment"]
-    uit = {}
-    pk = a.get("proceskritikaliteit", {})
-    if "formeel_kritiek" in pk:
-        uit["formeel_kritiek"] = {P: "ja" if pk["formeel_kritiek"] else "nee"}
-    for key in ("gevolg_72u", "noodoplossing"):
-        if key in pk:
-            uit[key] = {P: bronnen.naam(pk[key])}
-    if "oordeel" in pk:
-        uit["oordeel_proceseigenaar"] = {P: pk["oordeel"]}
-    uit |= {q: {P: B_KEUZES[q][c]} for q, c in a.get("beschikbaarheid", {}).items()}
-    uit |= {q: {P: s} for q, s in a.get("integriteit", {}).items()}
-    uit |= {q: {P: bronnen.naam(x)} for q, x in a.get("vertrouwelijkheid", {}).items()}
-    return uit
-
-
-def test_volledige_toets_gelijk_aan_referentie():
-    rng = random.Random(3)
-    voorbeeld = catalog.load_file("assessment", catalog.REPO_ROOT / "tooling" / "examples" / "assessment-example.yaml")
-    docs = [voorbeeld] + [_willekeurige_toets(rng) for _ in range(400)]
-    sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {str(i): toets_invoer(d) for i, d in enumerate(docs)}})
-    krit = sim.calculate("proceskritikaliteit", P).decode_to_str()
-    b, i_, v = (sim.calculate(x, P) for x in ("beschikbaarheid", "integriteit", "vertrouwelijkheid"))
-    v = v.decode_to_str()
-    b_door, i_door, v_door = (sim.calculate(x, P) for x in
-                              ("beschikbaarheid_bepaald_door", "integriteit_bepaald_door", "vertrouwelijkheid_bepaald_door"))
-    for n, doc in enumerate(docs):
-        p = ref_toets.profile(doc)
-        assert krit[n] == p["proceskritikaliteit"].replace("-", "_"), doc
-        assert (b[n] or None, i_[n] or None, v[n]) == (p["B"], p["I"], p["V"]), doc
-        assert (b_door[n], i_door[n], v_door[n]) == tuple(", ".join(p[k]) for k in
-                                                          ("B_bepaald_door", "I_bepaald_door", "V_bepaald_door")), doc
-
-
-def test_korte_toets_hoog_is_score_4_en_gaat_voor():
-    sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {
-        "hoog": {"beschikbaarheid_kort": {P: "hoog"}, "B3": {P: "meer_dan_40_werkuren"}},
-        "laag": {"integriteit_kort": {P: "laag"}, "I1": {P: 5}},
-        "v": {"vertrouwelijkheid_kort": {P: "geheim"}, "V8": {P: "ja"}}}})
-    assert sim.calculate("beschikbaarheid", P).tolist()[0] == 4
-    assert sim.calculate("integriteit", P).tolist()[1] == 2
-    assert sim.calculate("vertrouwelijkheid", P).decode_to_str()[2] == "geheim"
-
-
 def test_parameters_gelijk_aan_rules_yaml():
     p = TBS.parameters("2026-01-01")
     for regel in RULES["rules"]:
@@ -233,7 +166,7 @@ def test_eigen_beleid_verandert_alleen_purmerend():
     assert TBS.variables["eis_data_eigen_sleutels"].reference == EigenBeleid(TBS).variables["eis_data_eigen_sleutels"].reference
 
 
-def test_toets_bepaalt_b_en_i_hoog():
+def test_scores_bepalen_b_en_i_hoog():
     sim = SimulationBuilder().build_from_entities(TBS, {"inkopen": {
         "hoog": {"beschikbaarheid": {P: 4}, "integriteit": {P: 5}},
         "laag": {"beschikbaarheid": {P: 3}, "integriteit": {P: 1}},

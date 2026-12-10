@@ -1,29 +1,30 @@
 // Hoe het samenhangt: het rekenspoor van OpenFisca voor jouw wizard, als diagram.
-import { behoefteVraag, fout, h, inhoud, kopSchermen, niveauNaam, spoor, toetsStaat, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wizardInvoer, wizardStaat } from "./common.js";
+import { behoefteVraag, fout, h, inhoud, kopSchermen, niveauNaam, spoor, uitleg, uitvoerVariabelen, vraag, WET_STATUS, wizardInvoer, wizardStaat } from "./common.js";
 
 const c = await inhoud();
 document.body.prepend(kopSchermen("samenhang.html"));
 const main = document.getElementById("inhoud");
 const s = await wizardStaat();
-const toets = toetsStaat();
-const invoer = wizardInvoer(c, s, s.volledig ? toets : null);
+const invoer = wizardInvoer(c, s);
 let alles = false, tr = null;
 
 const KLEUR = { ok: "#275937", fout: "#D52B1E", open: "#E17000", uit: "#B4B4B4", neutraal: "#535353" };
 const SCOPE = new Set(c.vragen.map((q) => q.key));
 const UITKOMST = ["proceskritikaliteit", "beschikbaarheid", "integriteit", "vertrouwelijkheid"];
-const AFGELEID = c.afgeleid.map((a) => a.key);  // B hoog, I hoog: uit de toets, niet gevraagd
-const KORT = { oordeel_proceseigenaar: "Belang proces", beschikbaarheid_kort: "Uitval", integriteit_kort: "Fouten in gegevens",
-  vertrouwelijkheid_kort: "Vertrouwelijk", formeel_kritiek: "Formeel kritiek", gevolg_72u: "Gevolg 72 uur", noodoplossing: "Noodoplossing" };
+const AFGELEID = c.afgeleid.map((a) => a.key);  // B hoog, I hoog: uit ATLAS, niet gevraagd
+const KNOPPEN = c.atlas.knoppen.map((k) => "atlas_" + k.id);  // de stand waarmee gerekend wordt (keuze of voorstel)
 const waarde = (k) => tr[k]?.waarde;
 
 function label(k) {
   const v = waarde(k);
   if (k === "seal_niveau") return "Gekozen niveau\n" + (v ? c.niveaus[v] + " (SEAL-" + v + ")" : "Weet ik niet");
   if (k === "seal_gebruikt") return "Algemeen niveau\n" + niveauNaam(c, v);
-  if (k in KORT) return KORT[k] + ": " + String(v).replaceAll("_", " ");
-  if (/^[BIV]\d$/.test(k)) return k + ": " + String(v).replaceAll("_", " ");
-  if (AFGELEID.includes(k)) return vraag(c, k).short + ": " + String(v).replaceAll("_", " ") + "\n(uit de toets)";
+  if (k === "atlas_kroonjuweel") return "Kroonjuweel: " + (v === "onbekend" ? "weet ik niet" : v);
+  if (KNOPPEN.includes(k)) {
+    const kn = c.atlas.knoppen.find((x) => "atlas_" + x.id === k);
+    return "ATLAS " + kn.titel.toLowerCase() + ":\n" + (v ? "stand " + v + ((s.atlas || {})[kn.id] ? "" : " (voorstel)") : "niet gezet");
+  }
+  if (AFGELEID.includes(k)) return vraag(c, k).short + ": " + String(v).replaceAll("_", " ") + "\n(uit ATLAS)";
   const bv = !SCOPE.has(k) && behoefteVraag(c, k);
   if (bv || k === "looptijd_jaren") {  // een vraag van stap 0 die feiten zet (behoefte.yaml)
     if (k === "contractwaarde" || k === "looptijd_jaren") {
@@ -53,12 +54,12 @@ function label(k) {
 
 // Welke variabelen staan als knoop in het diagram, per kolom.
 function kolommen() {
-  const antwoorden = Object.keys(invoer).filter((k) => !SCOPE.has(k) && k !== "seal_niveau");
+  const antwoorden = Object.keys(invoer).filter((k) => !SCOPE.has(k) && k !== "seal_niveau" && !k.endsWith("_keuze") && !k.startsWith("dacc_"));
   const regels = c.regels.map((r) => r.var).filter((k) => alles || waarde(k));
   const eisen = c.eisen.map((e) => e.var);
   const sov = Object.keys(c.doelen).map((d) => "seal_sov_" + d)
     .filter((k) => alles || eisen.some((e) => tr[e]?.afhankelijk.includes(k)));
-  return [["Jouw antwoorden", [...antwoorden, "seal_niveau"]], ["Uitkomst toets en de inkoop", [...UITKOMST, ...AFGELEID, ...SCOPE]],
+  return [["Jouw antwoorden", [...antwoorden, "seal_niveau"]], ["De inkoop en ATLAS", [...SCOPE, ...KNOPPEN]], ["Uitkomst ATLAS", [...UITKOMST, ...AFGELEID]],
           ["Regels", [...regels, "seal_gebruikt"]], ["SEAL per doel en wetten", [...sov, ...c.wetten.map((w) => w.var)]], ["Eisen", eisen]];
 }
 
@@ -91,11 +92,6 @@ function kleur(van, naar) {
   }
   if (c.regels.some((r) => r.var === naar)) return waarde(naar) ? KLEUR.ok : KLEUR.uit;
   if (naar.startsWith("seal_sov_")) return van === "seal_gebruikt" || waarde(van) ? KLEUR.ok : KLEUR.uit;
-  if (["beschikbaarheid", "integriteit", "vertrouwelijkheid"].includes(naar)) {
-    const door = String(waarde(naar + "_bepaald_door") || "");
-    const beslist = door === "korte toets" ? van.endsWith("_kort") : door.split(", ").includes(van);
-    return beslist ? KLEUR.ok : KLEUR.uit;
-  }
   return KLEUR.ok;
 }
 
@@ -154,9 +150,9 @@ function render() {
     h("p", { class: "laden", style: "padding:16px" }, "Diagram tekenen…"));
   main.replaceChildren(
     h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("h1", {}, "Hoe het samenhangt"),
-      h("p", { class: "lead" }, "Het rekenspoor van OpenFisca voor je huidige wizard (" + caseNaam + ", " +
-        (s.volledig && toets ? "met de volledige classificatietoets" : "met de korte vragen") + "). Van links naar rechts: je antwoorden, de uitkomst, de regels, het niveau per doel en de wetten, de eisen."),
-      h("p", {}, h("a", { href: "index.html" }, "Wijzig je antwoorden in de wizard"), " · ", h("a", { href: "toets.html" }, "Open de classificatietoets"))),
+      h("p", { class: "lead" }, "Het rekenspoor van OpenFisca voor je huidige wizard (" + caseNaam + "). Van links naar rechts: je antwoorden, " +
+        "de inkoop en de stelknoppen van ATLAS, de uitkomst, de regels, het niveau per doel en de wetten, de eisen."),
+      h("p", {}, h("a", { href: "index.html" }, "Wijzig je antwoorden in de wizard"))),
     h("div", { class: "knoppen" },
       h("label", {}, h("input", { type: "checkbox", checked: alles, onchange: (e) => { alles = e.target.checked; render(); } }),
         " Toon alles (ook regels die niet gelden en verbindingen zonder effect)")),

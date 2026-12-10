@@ -1,10 +1,10 @@
-"""Feiten die uit de classificatietoets volgen, in plaats van ze aan de inkoper te vragen.
+"""Feiten die uit ATLAS volgen (via B en I, atlas.py), in plaats van ze aan de inkoper te vragen.
 
 beschikbaarheid_hoog  ja als B >= toets.hoog_vanaf, nee als B lager is, onbekend als B onbekend is
 integriteit_hoog      hetzelfde voor I
 
 De eisen gebruiken ze als gewone voorwaarde (applies_when), net als een vraag uit questions.yaml.
-Is de score onbekend, dan staat de eis open: eerst de toets invullen, niet gokken.
+Is de score onbekend, dan staat de eis open: eerst de stelknoppen zetten, niet gokken.
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ from . import feiten
 from .entities import Inkoop
 from .enums import JaNee
 
-# feit -> (toetsvariabele, korte naam, uitleg)
+# feit -> (scorevariabele, korte naam, uitleg)
 AFGELEID = {
-    "beschikbaarheid_hoog": ("beschikbaarheid", "B hoog", "De beschikbaarheid is hoog geclassificeerd in de toets"),
-    "integriteit_hoog": ("integriteit", "I hoog", "De integriteit is hoog geclassificeerd in de toets"),
+    "beschikbaarheid_hoog": ("beschikbaarheid", "B hoog", "De continuïteitsimpact is hoog (ATLAS stand 3 of 4)"),
+    "integriteit_hoog": ("integriteit", "I hoog", "De gegevensgevoeligheid is hoog (ATLAS stand 3 of 4)"),
 }
 
 
@@ -33,8 +33,8 @@ def _variabele(feit: str, score: str, label: str) -> type[Variable]:
     feiten.KEUZES[feit] = JaNee
     return type(feit, (Variable,), {
         "value_type": Enum, "possible_values": JaNee, "default_value": JaNee.onbekend,
-        "entity": Inkoop, "definition_period": DateUnit.YEAR, "label": label + " (afgeleid uit de toets)",
-        "reference": "data/toets.yaml: biv", "formula": formula, "__module__": __name__})
+        "entity": Inkoop, "definition_period": DateUnit.YEAR, "label": label + " (afgeleid uit ATLAS)",
+        "reference": "atlas.yaml", "formula": formula, "__module__": __name__})
 
 
 def met_toetsfeiten(doc: dict, hoog_vanaf: int = 4) -> dict:

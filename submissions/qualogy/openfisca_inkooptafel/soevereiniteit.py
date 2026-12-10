@@ -1,4 +1,4 @@
-"""Van toetsuitkomst naar een SEAL-niveau per soevereiniteitsdoel (EU Cloud Sovereignty Framework).
+"""Van de uitkomst van ATLAS (B, I, V en proceskritikaliteit, atlas.py) naar een SEAL-niveau per soevereiniteitsdoel (EU Cloud Sovereignty Framework).
 
 Elke regel is een variabele (waar of niet waar). Welke doelen een regel raakt, staat hieronder;
 het niveau dat hij zet, en de drempel voor "hoog", staan in de parameters
