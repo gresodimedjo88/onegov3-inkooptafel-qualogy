@@ -676,8 +676,8 @@ function filterEis(x) {
 
 // De secties van het pakket in volgorde, gefilterd. Ook voor de onderdelen in het paneel.
 function pakketSecties(p) {
-  if (!p) return [["blok-3f", "Functionele eisen"], ["blok-3c", "Conflicten"], ["blok-3s", "SEAL-eisen per SOV"], ["blok-3w", "Wettelijke eisen"],
-    ["blok-3k", "Overige eisen (knock-out)"], ["blok-3g", "Gunningscriteria"], ["blok-3o", "Nog te bepalen"], ["blok-3v", "Vervallen"]]
+  if (!p) return [["blok-3f", "Functionele eisen"], ["blok-3s", "SEAL-eisen per SOV"], ["blok-3w", "Wettelijke eisen"],
+    ["blok-3k", "Overige eisen (knock-out)"], ["blok-3g", "Gunningscriteria"], ["blok-3c", "Conflicten"], ["blok-3o", "Nog te bepalen"], ["blok-3v", "Vervallen"]]
     .map(([id, titel]) => ({ id, titel, items: [] }));
   const f = s.filter || {};
   const soortZonder = (soort) => !f.soort || f.soort === soort;
@@ -686,12 +686,12 @@ function pakketSecties(p) {
   const score = soortZonder("gunning") && !f.bron && !f.sov;
   return [
     { id: "blok-3f", titel: "Functionele eisen", items: p.functioneel, aantal: p.functioneel.length },
-    { id: "blok-3c", titel: "Conflicten", items: kf, aantal: kf.length,
-      mogelijk: p.conflicten.mogelijk.filter(({ conflict: k }) => !f.conflicttype || k.type === f.conflicttype) },
     { id: "blok-3s", titel: "SEAL-eisen per SOV", items: sov, aantal: sov.filter((x) => x.knockout).length },
     { id: "blok-3w", titel: "Wettelijke eisen", items: p.wet.filter(filterEis) },
     { id: "blok-3k", titel: "Overige eisen (knock-out)", items: p.knockout.filter(filterEis) },
     { id: "blok-3g", titel: "Gunningscriteria", items: p.gunning.filter(filterEis), extra: score ? 1 : 0 },
+    { id: "blok-3c", titel: "Conflicten", items: kf, aantal: kf.length,
+      mogelijk: p.conflicten.mogelijk.filter(({ conflict: k }) => !f.conflicttype || k.type === f.conflicttype) },
     { id: "blok-3o", titel: "Nog te bepalen", items: p.open.filter(filterEis) },
     { id: "blok-3v", titel: "Vervallen", items: p.uit.filter(filterEis) },
   ].map((x) => ({ ...x, aantal: x.aantal ?? x.items.length + (x.extra || 0) }));
