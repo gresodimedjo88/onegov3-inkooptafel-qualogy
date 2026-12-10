@@ -246,3 +246,8 @@ button.vak[aria-pressed="true"] .meta { color: #fff; }
 .duo-vak { border: 1px solid var(--rand); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .duo-vak.leidend { border: 2px solid var(--link); background: var(--lichtblauw); }
 .duo-vak strong { font-size: 20px; color: var(--blauw); }
+
+/* Onderaan stap 1, rechts: het SEAL-niveau waarmee de tool verder rekent. */
+.seal-uitkomst { align-self: flex-end; width: min(100%, 460px); margin-top: 8px; border: 2px solid var(--link); background: var(--lichtblauw);
+  padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; }
+.seal-uitkomst strong { font-size: 26px; color: var(--blauw); }

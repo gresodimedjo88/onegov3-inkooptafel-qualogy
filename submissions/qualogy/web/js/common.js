@@ -61,7 +61,10 @@ export function laad(key, standaard) {
 export function bewaar(key, waarde) { localStorage.setItem(key, JSON.stringify(waarde)); }
 export const KEYS = { WIZARD_KEY };
 
-// Een nieuwe wizardstaat, gevuld met een case.
+// Een lege inkoop: geen antwoorden en geen vastgelegd niveau. Staat als eerste in de keuzelijst met voorbeeldcases.
+export const LEGE_CASE = { key: "leeg", label: "Leeg: begin zelf", name: "Mijn inkoop", seal: 0, behoefte: {} };
+
+// Een nieuwe wizardstaat, gevuld met een case (of leeg).
 export function caseStaat(c, basis = {}) {
   return { stap: 0, rol: null, pagina: 0, tab: null, open: null, hulp: false, verfijn: false, ...basis,
            caseKey: c.key, seal: c.seal, atlas: {}, scope: { ...(c.behoefte?.antwoorden || {}) },
