@@ -136,7 +136,7 @@ export function uitvoerVariabelen(c) {
           ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
 }
 
-// Stap 2b: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
+// Stap 3: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
 export function conflictenVan(c, res) {
   const geraakt = c.conflicten.filter((k) => res[k.var] === "geraakt");
   const mogelijk = c.conflicten.filter((k) => res[k.var] === "mogelijk").map((k) => ({ conflict: k, reden: res[k.var + "_reden"] }));
