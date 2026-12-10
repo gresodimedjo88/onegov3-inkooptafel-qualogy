@@ -29,14 +29,14 @@ const FASEN = [
     wat: "De classificatietoets is leidend, de DACC-matrix (eigen versie) controleert. Daarna per SOV het minimum.",
     output: "Een vastgelegd SEAL-niveau met motivering, en een minimum per SOV-1 tot en met SOV-8.",
     waarom: "De inkoper legt het niveau vast, niet de tool." },
-  { nr: 2, titel: "Engine: kaders, eisen, conflicten", schermen: [S.ENGINE],
-    input: "De vlaggen (stap 0), het SEAL-niveau en het minimum per SOV (stap 1), de wetten, de eisenbibliotheek en de conflictregels.",
-    wat: "2a welke wetten gelden. 2b welke eisen passen bij niveau en behoefte, met per SOV een knock-out. 2c conflicten melden, niet beslissen.",
-    output: "Per kader, eis en conflict: geldt, geldt niet of nog onbekend, met de reden.",
-    waarom: "Elke uitkomst is herleidbaar naar een regel in OpenFisca." },
+  { nr: 2, titel: "Kaders en conflicten", schermen: [S.ENGINE],
+    input: "De vlaggen (stap 0), het SEAL-niveau en het minimum per SOV (stap 1), de wetten en de conflictregels.",
+    wat: "2a welke wetten van toepassing zijn. 2b waar behoefte, wet en eisen botsen: de tool meldt het conflict, jij besluit.",
+    output: "Per wet: (niet) van toepassing of nog onbekend, met de reden. Per conflict: je besluit met naam en motivering.",
+    waarom: "Een besluit kan je behoefte veranderen, en daarmee het pakket. Daarom eerst oordelen, dan het pakket." },
   { nr: 3, titel: "Eisenpakket", schermen: [S.PAKKET, S.EXPORT],
-    input: "De uitkomst van stap 2 en je besluiten over conflicten.",
-    wat: "Functionele eisen bovenaan, dan conflicten, SEAL-eisen, wettelijke eisen en de rest. Filter op soort, bron, SOV of conflicttype.",
+    input: "De vlaggen, het minimum per SOV, de wetten die van toepassing zijn, de eisenbibliotheek en je besluiten over conflicten.",
+    wat: "OpenFisca kiest de eisen die passen bij niveau en behoefte. Functionele eisen bovenaan, dan per SOV de knock-out, wettelijke eisen en de rest. Filter op soort, bron, SOV of conflicttype.",
     output: "Het eisenpakket (.md) en het beslisspoor (.json).",
     waarom: "Een jurist of de jury kan elke stap narekenen." },
 ];
@@ -131,7 +131,7 @@ function samenvatting(f, g) {
   if (!res) return "";
   if (f.nr === 1) return niveauNaam(c, res.seal_gebruikt) + (res.seal_herkomst === "vastgelegd" ? "" : " · " + res.seal_herkomst);
   const k = pakket(c, s, res, g).conflicten.geraakt.length;
-  if (f.nr === 2) return c.wetten.filter((w) => res[w.var] === "van_toepassing").length + " wetten gelden · " + k + " conflicten";
+  if (f.nr === 2) return c.wetten.filter((w) => res[w.var] === "van_toepassing").length + " wetten van toepassing · " + k + " conflicten";
   return g.in.length + " wel · " + g.uit.length + " niet · " + g.open.length + " te doen";
 }
 
@@ -153,9 +153,8 @@ function subnav(f, g) {
   const p = res && g ? pakket(c, s, res, g) : null;
   if (f.nr === 2) {
     return h("ol", { class: "sub" },
-      subItem(S.ENGINE, "2a Kaders", "blok-2a", res ? c.wetten.filter((w) => res[w.var] === "van_toepassing").length : undefined),
-      subItem(S.ENGINE, "2b Eisen", "blok-2b", g?.in.length),
-      subItem(S.ENGINE, "2c Conflicten", "blok-2c", p?.conflicten.geraakt.length));
+      subItem(S.ENGINE, "2a Wettelijk kader", "blok-2a", res ? c.wetten.filter((w) => res[w.var] === "van_toepassing").length : undefined),
+      subItem(S.ENGINE, "2b Conflicten", "blok-2b", p?.conflicten.geraakt.length));
   }
   return h("ol", { class: "sub" },
     pakketSecties(p).map((x) => subItem(S.PAKKET, x.titel, x.id, x.aantal)),
@@ -170,6 +169,7 @@ function paneel() {
   const huidig = fase(s.stap);
   const g = res ? groepeer(c, res) : null;
   el.append(h("nav", { class: "paneel", "aria-label": "Waar je bent in het proces" },
+    caseKiezer(),
     h("span", { class: "paneel-kop" }, "Waar ben je?"),
     h("ol", {}, FASEN.map((f) => {
       const status = f === huidig ? "nu" : f.nr < huidig.nr ? "klaar" : "";
@@ -185,6 +185,23 @@ function paneel() {
     }))));
 }
 
+// Een voorbeeldcase laden: de antwoorden van de case, op het scherm waar je bent (of stap 0 vanaf de start).
+function laadCase(key, stap = s.stap || S.BEHOEFTE) {
+  const x = c.cases.find((y) => y.key === key);
+  if (!x) return;
+  scrollDoel = null;
+  zet(caseStaat(x, { stap, rol: s.rol || "inkoper", flow: 2 }));
+  window.scrollTo({ top: 0 });
+}
+
+// Bovenaan het paneel: welke voorbeeldcase is geladen, en een andere kiezen.
+function caseKiezer() {
+  return h("label", { class: "case-kiezer" }, h("span", { class: "paneel-kop" }, "Voorbeeldcase"),
+    h("select", { onchange: (e) => laadCase(e.target.value) },
+      !c.cases.some((x) => x.key === s.caseKey) && h("option", { value: "", selected: true }, "Eigen inkoop"),
+      c.cases.map((x) => h("option", { value: x.key, selected: x.key === s.caseKey }, x.label))));
+}
+
 function start() {
   return h("section", { style: "display:flex;flex-direction:column;gap:24px" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
@@ -196,7 +213,12 @@ function start() {
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "inkoper" }) },
         h("strong", {}, "Ik ben inkoper"), h("span", {}, "Ik wil eisen en gunningscriteria die ik in mijn bestek kan zetten."), h("span", { class: "start" }, "Start ›")),
       h("button", { type: "button", class: "rol", onclick: () => ga({ stap: S.BEHOEFTE, rol: "im" }) },
-        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de classificatietoets."), h("span", { class: "start" }, "Start ›"))));
+        h("strong", {}, "Ik ben informatiemanager"), h("span", {}, "Ik bepaal hoe soeverein een systeem moet zijn, met de classificatietoets."), h("span", { class: "start" }, "Start ›"))),
+    h("h2", {}, "Of begin met een voorbeeld"),
+    h("p", { class: "hulp" }, "Vier inkopen uit de challenge, met de antwoorden al ingevuld. Je kunt alles daarna aanpassen."),
+    h("div", { class: "rollen cases" }, c.cases.map((x) =>
+      h("button", { type: "button", class: "rol", onclick: () => laadCase(x.key, S.BEHOEFTE) },
+        h("strong", {}, x.label), h("span", {}, x.name + " · " + niveauNaam(c, x.seal)), h("span", { class: "start" }, "Laad ›")))));
 }
 
 // --- Stap 0: behoeftestelling -----------------------------------------------
@@ -429,7 +451,7 @@ function seal() {
     classificatieBlok(), daccBlok(), vastleggenBlok(), sovMinimumBlok());
 }
 
-// --- Stap 2: engine ---------------------------------------------------------
+// --- Stap 2: kaders en conflicten ------------------------------------------
 
 function waarschuwing(eis) {
   for (const w of c.waarschuwingen) if (res["waarschuwing_" + w.id] && w.tekst[eis.id]) return w.tekst[eis.id];
@@ -479,38 +501,28 @@ function kadersBlok() {
         st === "onbekend" && h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
           onclick: () => ga(naarVraag(reden)) }, "Beantwoord nu")));
   }));
-  return blok("blok-2a", "2a Kaders: welke wetten gelden?",
+  return blok("blok-2a", "2a Wettelijk kader: welke wetten zijn van toepassing?",
     h("p", { class: "hulp" }, "Sommige eisen volgen rechtstreeks uit de wet. OpenFisca toetst per wet of hij voor deze inkoop geldt; geldt hij, dan horen die eisen in je bestek, op elk niveau."),
     lijst);
 }
 
-// 2b: de eisen per laag, wat nog open is, en per SOV de knock-out met een proefberekening.
-function eisenBlok(g) {
+// Bovenaan het pakket: hoeveel eisen per laag in je bestek komen, nog open staan of vervallen.
+function overzicht(g) {
   const lagen = Object.keys(LAAG).filter((l) => c.eisen.some((e) => e.laag === l));
   const tel = (lijst, l) => lijst.filter((x) => x.eis.laag === l).length;
-  return blok("blok-2b", "2b Eisen: wat past bij niveau en behoefte?",
-    h("div", { class: "raster" }, h("table", {},
+  return h("div", { class: "raster" }, h("table", {},
       h("caption", { class: "visueel-verborgen" }, "Eisen per laag"),
       h("thead", {}, h("tr", {}, h("th", {}, "Laag"), h("th", {}, "In je bestek"), h("th", {}, "Nog te bepalen"), h("th", {}, "Vervalt"))),
       h("tbody", {}, lagen.map((l) => h("tr", {}, h("th", { scope: "row" }, LAAG[l]), h("td", {}, tel(g.in, l)), h("td", {}, tel(g.open, l)), h("td", {}, tel(g.uit, l)))),
-        h("tr", {}, h("th", { scope: "row" }, "Totaal"), h("td", {}, h("strong", {}, g.in.length)), h("td", {}, h("strong", {}, g.open.length)), h("td", {}, h("strong", {}, g.uit.length)))))),
-    g.open.length > 0 && h("h3", {}, "Nog te bepalen (" + g.open.length + ")"),
-    g.open.length > 0 && h("p", { class: "hulp" }, "Deze eisen hangen af van een vraag die nog open staat. De tool gokt niet: beantwoord de vraag eerst."),
-    g.open.length > 0 && h("div", { class: "lijst" }, g.open.map((x) => eisKaart(x, "open"))),
-    h("h3", {}, "SEAL-eisen per SOV"),
-    h("p", { class: "hulp" }, "Per doel een knock-out op het minimum uit stap 1, en de gewogen soevereiniteitsscore als gunningscriterium. Met de proefberekening zie je wat dat met een inschrijving doet."),
-    sovTabel(g),
-    h("button", { type: "button", class: "linkknop", style: "align-self:flex-start", onclick: () => ga({ stap: S.PAKKET }) }, "Bekijk alle eisen in het eisenpakket ›"));
+        h("tr", {}, h("th", { scope: "row" }, "Totaal"), h("td", {}, h("strong", {}, g.in.length)), h("td", {}, h("strong", {}, g.open.length)), h("td", {}, h("strong", {}, g.uit.length))))));
 }
 
 // Per SOV de knock-out, de weging en de eisen die bijdragen, plus een proefberekening.
-function sovTabel(g) {
+function sovTabel(g, sov) {
   const insch = s.inschrijving || {};
-  const zetInsch = (k, w) => zet({ inschrijving: { ...insch, [k]: w === "" ? null : Number(w) } });
-  const sov = pakket(c, s, res, g).sov;
+  const zetInsch = (k, w) => zet({ inschrijving: { ...insch, [k]: w === "" ? null : Number(w) } }, true);
   const bijdrage = (k) => g.in.filter((x) => (x.eis.sov || []).map(String).includes(String(k)));
   const onder = Object.keys(c.doelen).filter((k) => res["inschrijving_sov_" + k + "_onder_minimum"]);
-  const gs = c.seal_routes.sov_eisen.gunning;
   const uitkomst = onder.length
     ? h("div", { class: "let-op", "aria-live": "polite" }, h("span", {}, h("strong", {}, "Afgewezen. "),
         "Deze inschrijving blijft onder het minimum op " + onder.map((k) => "SOV-" + k + " " + c.doelen[k]).join(", ") + "."))
@@ -537,10 +549,7 @@ function sovTabel(g) {
           h("td", {}, res["inschrijving_sov_" + k + "_punten"].toFixed(1).replace(".", ",")));
       })))),
     uitkomst,
-    h("div", { class: "uitleg" }, h("strong", {}, "Gunningscriterium: " + gs.titel), h("span", {}, gs.tekst),
-      h("span", { class: "meta" }, h("strong", {}, "Weging: "), wegingen(c)),
-      h("span", { class: "meta" }, h("strong", {}, "Zo toets je het: "), gs.toetsing)),
-    h("span", { class: "hulp" }, "De proefberekening laat zien wat de regels doen; het beoordelen van echte inschrijvingen blijft mensenwerk. ",
+    h("span", { class: "hulp" }, "De weging is het gunningscriterium onder Gunningscriteria. De proefberekening laat zien wat de regels doen; het beoordelen van echte inschrijvingen blijft mensenwerk. ",
       h("button", { type: "button", class: "linkknop", onclick: () => ga({ stap: S.SEAL, anker: "blok-1d" }) }, "Pas het minimum per SOV aan")),
   ];
 }
@@ -597,9 +606,9 @@ function conflictenBlok(kf) {
           " (" + CONFLICT_TYPE[k.type][0].toLowerCase() + ")"),
         h("span", { class: "waarom open" }, conflictOpen(c, reden)),
         h("button", { type: "button", class: "knop klein", style: "align-self:flex-start",
-          onclick: () => ga(key ? naarVraag(key) : { stap: S.ENGINE, anker: "blok-2b" }) }, key ? "Beantwoord nu" : "Naar nog te bepalen")));
+          onclick: () => ga(key ? naarVraag(key) : { stap: S.PAKKET, anker: "blok-3o" }) }, key ? "Beantwoord nu" : "Naar nog te bepalen")));
   });
-  return blok("blok-2c", "2c Conflicten: melden, niet beslissen",
+  return blok("blok-2b", "2b Conflicten: melden, niet beslissen",
     h("p", { class: "hulp" }, "Hier botsen behoefte, wet en eisen. De tool meldt het conflict, maar beslist niets: jij past de behoefte aan of legt een besluit vast."),
     blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door. Pas de behoefte aan of stop de inkoop."),
     h("div", { class: "lijst" }, kf.geraakt.length ? kf.geraakt.map(conflictKaart) : h("p", {}, "Geen conflicten bij je antwoorden.")),
@@ -609,11 +618,11 @@ function conflictenBlok(kf) {
 }
 
 function engine() {
-  if (!res) return h("section", { class: "kaart" }, kop(S.ENGINE, "Wat volgt uit je antwoorden?"), h("p", { class: "laden" }, "Rekenen…"));
+  if (!res) return h("section", { class: "kaart" }, kop(S.ENGINE, "Welke wetten gelden, en wat botst?"), h("p", { class: "laden" }, "Rekenen…"));
   const g = groepeer(c, res);
   return h("section", { class: "kaart" },
-    kop(S.ENGINE, "Wat volgt uit je antwoorden?"),
-    kadersBlok(), eisenBlok(g), conflictenBlok(pakket(c, s, res, g).conflicten));
+    kop(S.ENGINE, "Welke wetten gelden, en wat botst?"),
+    kadersBlok(), conflictenBlok(pakket(c, s, res, g).conflicten));
 }
 
 // --- Stap 3: eisenpakket ----------------------------------------------------
@@ -681,13 +690,14 @@ function pakketScherm() {
       x.items.length ? h("div", { class: "lijst" }, x.items.map((k) => h("div", { class: "item" }, h("div", { class: "body" },
         h("span", {}, h("span", { class: "badge conflict-" + k.type }, CONFLICT_TYPE[k.type][0]), " ", h("strong", {}, k.id + " " + k.titel)),
         h("span", { class: "meta" }, h("strong", {}, "Stand: "), besluitTekst(k, (s.besluiten || {})[k.id])))))) : leeg,
-      h("button", { type: "button", class: "linkknop", style: "align-self:flex-start", onclick: () => ga({ stap: S.ENGINE, anker: "blok-2c" }) }, "Besluiten vastleggen in 2c ›")],
-    "blok-3s": (x) => x.items.length ? h("div", { class: "lijst" }, x.items.map((k) => h("div", { class: "item" }, h("div", { class: "body" },
-        k.knockout ? [h("span", {}, h("span", { class: "badge eis" }, "Knock-out"), " ", h("strong", {}, k.titel)), h("span", {}, k.tekst)] : h("span", { class: "meta" }, k.tekst)))))
-      : leeg,
+      h("button", { type: "button", class: "linkknop", style: "align-self:flex-start", onclick: () => ga({ stap: S.ENGINE, anker: "blok-2b" }) }, "Besluiten vastleggen in stap 2b ›")],
+    "blok-3s": (x) => x.items.length ? [
+        h("p", { class: "hulp" }, "Per doel een knock-out op het minimum uit stap 1: een inschrijving daaronder valt af. Vul bij Proef de niveaus van een inschrijving in om te zien wat de regels doen."),
+        sovTabel(g, x.items)] : leeg,
     "blok-3g": (x) => [x.extra ? h("div", { class: "item" }, h("div", { class: "body" },
         h("span", {}, h("span", { class: "badge gunning" }, "Gunning"), " ", h("strong", {}, gs.titel)), h("span", {}, gs.tekst),
-        h("span", { class: "meta" }, h("strong", {}, "Weging: "), wegingen(c)))) : null,
+        h("span", { class: "meta" }, h("strong", {}, "Weging: "), wegingen(c)),
+        h("span", { class: "meta" }, h("strong", {}, "Zo toets je het: "), gs.toetsing))) : null,
       x.items.length ? h("div", { class: "lijst" }, x.items.map((y) => eisKaart(y, "opgenomen"))) : !x.extra && leeg],
     "blok-3o": (x) => x.items.length ? h("div", { class: "lijst" }, x.items.map((y) => eisKaart(y, "open"))) : leeg,
     "blok-3v": (x) => x.items.length ? h("div", { class: "lijst" }, x.items.map((y) => eisKaart(y, "weggelaten"))) : leeg,
@@ -700,6 +710,7 @@ function pakketScherm() {
     (p.conflicten.geraakt.length ? " " + een(p.conflicten.geraakt.length, "conflict vraagt", "conflicten vragen") + " om een besluit." : "");
   return h("section", { class: "kaart" },
     kop(S.PAKKET, "Je eisenpakket", zin),
+    overzicht(g),
     filters(),
     pakketSecties(p).map((x) => blok(x.id, x.titel + " (" + x.aantal + ")", (render_[x.id] || eisLijst)(x))));
 }
@@ -737,22 +748,50 @@ function document_(g) {
     h("span", { class: "klein" }, "Advies aan de inkoper, geen juridische conclusie. Conflictcontrole is niet uitputtend; laat het pakket toetsen door een jurist."));
 }
 
+// Alleen de eisen, zoals ze in het bestek komen (voor de inkoop).
+function eisenDocument(g) {
+  const p = pakket(c, s, res, g);
+  const gs = c.seal_routes.sov_eisen.gunning;
+  const sov = p.sov.filter((x) => x.knockout);
+  const eisRegel = (x) => h("li", {}, h("strong", {}, x.eis.title), " (" + x.eis.id + "). " + x.eis.text + " ", h("em", {}, "Bron: ", bronLink(x.eis), "."),
+    x.eis.toetsing && [h("br"), "Toetsing: " + x.eis.toetsing]);
+  const groep = (titel, lijst) => lijst.length > 0 && [h("span", {}, titel + ": " + lijst.length), h("ul", {}, lijst)];
+  return h("div", { class: "document", id: "document" },
+    h("strong", { class: "titel" }, "Eisen digitale autonomie · " + caseNaam(c, s)),
+    groep("Functionele eisen", p.functioneel.map((f) => h("li", {}, h("strong", {}, f.id + " " + f.titel), ": " + f.tekst))),
+    groep("Knock-out: soevereiniteit per SOV", sov.map((x) => h("li", {}, h("strong", {}, x.titel), ". " + x.tekst, h("br"), "Toetsing: " + x.toetsing))),
+    groep("Knock-out: wettelijke eisen", p.wet.map(eisRegel)),
+    groep("Knock-out: overige eisen", p.knockout.map(eisRegel)),
+    groep("Gunningscriteria", [h("li", {}, h("strong", {}, gs.titel), ". " + gs.tekst + " Weging: " + wegingen(c) + "."), ...p.gunning.map(eisRegel)]));
+}
+
 function exportScherm() {
   if (!res) return h("section", { class: "kaart" }, h("p", { class: "laden" }, "Rekenen…"));
   const g = groepeer(c, res);
   const caseKey = (c.cases.find((x) => x.key === s.caseKey) || {}).key || "inkoop";
   const openTekst = "Hoi,\n\nVoor de aanbesteding staan nog vragen open. Kun jij ze beantwoorden?\n\n" +
     [...new Set(g.open.map((x) => x.reden))].map((k) => "- " + vraag(c, k).label).join("\n") + "\n\nDank je!";
+  const alleenEisen = s.exportSoort === "eisen";
+  const onaf = [g.open.length && (g.open.length === 1 ? "1 eis hangt" : g.open.length + " eisen hangen") + " nog af van een vraag",
+    res.conflict_blokkeert && "er is een blokkerend conflict"].filter(Boolean);
   return h("section", { class: "kaart" },
     h("div", { style: "display:flex;flex-direction:column;gap:8px" },
       stapnr(S.EXPORT, "Export"), h("h1", {}, "Klaar voor je bestek"),
-      h("p", { style: "font-size:17px" }, "Het eisenpakket bevat je eisen en gunningscriteria met bron, de open vragen en de verantwoording van wat vervalt. ",
-        "Het beslisspoor (.json) bevat elke stap: antwoorden, classificatie, SEAL-routes, minimum per SOV, kaders, conflicten met besluit, en per eis de reden en de OpenFisca-variabele.")),
-    blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door. Het document vermeldt dit; pas eerst de behoefte aan."),
-    document_(g),
+      h("p", { style: "font-size:17px" }, "Kies wat je exporteert.")),
+    h("div", { class: "rollen", role: "radiogroup", "aria-label": "Soort export" },
+      [["volledig", "Volledige export", "Het eisenpakket met onderbouwing: het SEAL-niveau, het wettelijk kader, conflicten en besluiten, de eisen en gunningscriteria met bron, de open vragen en de verantwoording van wat vervalt. Plus het beslisspoor (.json) voor de jurist of de jury."],
+       ["eisen", "Alleen de eisen (voor de inkoop)", "Alleen wat in het bestek komt: functionele eisen, knock-out-eisen en gunningscriteria, met bron en toetsing. Zonder onderbouwing."]]
+        .map(([w, titel, tekst]) => h("button", { type: "button", class: "rol", role: "radio", "aria-checked": String((s.exportSoort || "volledig") === w),
+          onclick: () => zet({ exportSoort: w }, false) }, h("strong", {}, titel), h("span", {}, tekst)))),
+    blokkeerMelding("Een blokkerend conflict: zo kan de inkoop niet door. " + (alleenEisen ? "Pas eerst de behoefte aan." : "Het document vermeldt dit; pas eerst de behoefte aan.")),
+    alleenEisen && onaf.length > 0 && h("div", { class: "let-op" }, h("span", {}, h("strong", {}, "Nog niet af: "), onaf.join(" en ") +
+      ". Deze export laat dat weg; de volledige export noemt het wel.")),
+    alleenEisen ? eisenDocument(g) : document_(g),
     h("div", { class: "knoppen" },
-      h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download eisenpakket (.md)"),
-      h("button", { type: "button", class: "knop wit", onclick: () => download("beslisspoor-" + caseKey + ".json",
+      alleenEisen
+        ? h("button", { type: "button", class: "knop", onclick: () => download("eisen-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g, { alleenEisen: true })) }, "Download eisen (.md)")
+        : h("button", { type: "button", class: "knop", onclick: () => download("pve-digitale-autonomie-" + caseKey + ".md", markdown(c, s, res, g)) }, "Download eisenpakket (.md)"),
+      !alleenEisen && h("button", { type: "button", class: "knop wit", onclick: () => download("beslisspoor-" + caseKey + ".json",
         JSON.stringify(beslisspoor(c, s, res, g, toetsStaat()), null, 2), "application/json") }, "Download beslisspoor (.json)"),
       h("button", { type: "button", class: "knop wit", onclick: () => window.print() }, "Afdrukken of opslaan als PDF"),
       g.open.length > 0 && h("a", { href: mailto("Open vragen voor de aanbesteding", openTekst) }, "Stuur open vragen door")));
@@ -762,7 +801,7 @@ function exportScherm() {
 
 function navigatie() {
   if (s.stap === 0) return "";
-  const label = { [S.BEHOEFTE]: "Naar stap 1: SEAL bepalen ›", [S.SEAL]: "Naar stap 2: engine ›",
+  const label = { [S.BEHOEFTE]: "Naar stap 1: SEAL bepalen ›", [S.SEAL]: "Naar stap 2: kaders en conflicten ›",
     [S.ENGINE]: "Naar stap 3: eisenpakket ›", [S.PAKKET]: "Naar export ›" }[s.stap];
   return h("div", { class: "nav" },
     h("button", { type: "button", class: "knop wit", onclick: () => ga({ stap: Math.max(0, s.stap - 1) }) }, "‹ Vorige"),

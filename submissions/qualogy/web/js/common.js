@@ -114,7 +114,7 @@ export function uitvoerVariabelen(c) {
           ...c.conflicten.flatMap((k) => [k.var, k.var + "_reden"]), "conflict_blokkeert"];
 }
 
-// Stap 2c: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
+// Stap 2b: de conflicten per status. De engine meldt; de inkoper legt een besluit vast (s.besluiten).
 export function conflictenVan(c, res) {
   const geraakt = c.conflicten.filter((k) => res[k.var] === "geraakt");
   const mogelijk = c.conflicten.filter((k) => res[k.var] === "mogelijk").map((k) => ({ conflict: k, reden: res[k.var + "_reden"] }));
@@ -169,14 +169,14 @@ export function datum(iso) {
   return iso ? new Date(iso + "T12:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" }) : "?";
 }
 
-export const WET_STATUS = { van_toepassing: ["Geldt", "in"], onbekend: ["Hangt af van een vraag", "open"],
-  niet_van_toepassing: ["Geldt niet", "out"] };
+export const WET_STATUS = { van_toepassing: ["Van toepassing", "in"], onbekend: ["Hangt af van een vraag", "open"],
+  niet_van_toepassing: ["Niet van toepassing", "out"] };
 
 // Waarom een wet wel of niet geldt (tekst; de uitkomst komt van OpenFisca).
 export function wetUitleg(c, res, w) {
   const st = res[w.var], reden = res[w.var + "_reden"];
   if (st === "van_toepassing") {
-    return "Geldt, want: " + Object.entries(w.voorwaarden).map(([k, v]) => {
+    return "Van toepassing, want: " + Object.entries(w.voorwaarden).map(([k, v]) => {
       const q = vraag(c, k);
       return q.short + ": " + v.map((n) => (q.options || []).find((o) => o.naam === n)?.label ?? n).join(" of ");
     }).join(" · ") + ".";
@@ -189,7 +189,7 @@ export function wetUitleg(c, res, w) {
 
 export function niveauNaam(c, n) { return n === 0 ? "Geen minimum (SEAL-0)" : (c.niveaus[n] || "?") + " (SEAL-" + n + ")"; }
 
-// Stap 2b: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
+// Stap 3: de knock-out-eis op het minimum van SOV k (null bij SEAL-0). Tekst uit seal_routes.yaml, niveau van OpenFisca.
 export function sovEis(c, res, k) {
   const n = res["seal_sov_" + k];
   const vul = (t) => t.replaceAll("{k}", k).replaceAll("{naam}", c.doelen[k]).replaceAll("{n}", n)
@@ -381,7 +381,10 @@ export function beslisspoor(c, s, res, g, toets) {
   };
 }
 
-export function markdown(c, s, res, g) {
+// Het eisenpakket als Markdown. Met alleenEisen: alleen wat in het bestek komt (voor de inkoop), zonder onderbouwing,
+// wettelijk kader, conflicten, open vragen en verantwoording.
+export function markdown(c, s, res, g, { alleenEisen = false } = {}) {
+  if (alleenEisen) return eisenMarkdown(c, s, res, g);
   const p = pakket(c, s, res, g);
   const L = ["# PvE-fragment digitale autonomie · " + caseNaam(c, s), "", ...sealRegels(c, s, res)];
   if (p.functioneel.length) {
@@ -420,6 +423,25 @@ export function markdown(c, s, res, g) {
   L.push("", "## Controles op de eisenset (aanbestedingsrecht)",
     ...c.controles.map((k) => "- **" + (k.title || k.id) + "**: " + k.text + " _Bron: " + bronMd(k) + "._"));
   L.push("", "_Advies aan de inkoper, geen juridische conclusie. Berekend met het OpenFisca-model van de Inkooptafel._");
+  return L.join("\n");
+}
+
+function eisRegelMd(x) {
+  return "- **" + x.eis.title + "** (" + x.eis.id + "). " + x.eis.text + " _Bron: " + bronMd(x.eis) + "._" +
+    (x.eis.toetsing ? "\n  Toetsing: " + x.eis.toetsing : "");
+}
+
+function eisenMarkdown(c, s, res, g) {
+  const p = pakket(c, s, res, g);
+  const sov = sovEisen(c, res).filter((x) => x.knockout), gs = c.seal_routes.sov_eisen.gunning;
+  const L = ["# Eisen digitale autonomie · " + caseNaam(c, s)];
+  if (p.functioneel.length) L.push("", "## Functionele eisen", ...p.functioneel.map((f) => "- **" + f.id + " " + f.titel + "**: " + f.tekst));
+  L.push("", "## Knock-out-eisen");
+  if (sov.length) L.push("", "### Soevereiniteit per SOV", ...sov.map((x) => "- **" + x.titel + "**. " + x.tekst + "\n  Toetsing: " + x.toetsing));
+  if (p.wet.length) L.push("", "### Wettelijke eisen", ...p.wet.map(eisRegelMd));
+  if (p.knockout.length) L.push("", "### Overige eisen", ...p.knockout.map(eisRegelMd));
+  L.push("", "## Gunningscriteria",
+    "- **" + gs.titel + "**. " + gs.tekst + " Weging: " + wegingen(c) + ".\n  Toetsing: " + gs.toetsing, ...p.gunning.map(eisRegelMd));
   return L.join("\n");
 }
 
